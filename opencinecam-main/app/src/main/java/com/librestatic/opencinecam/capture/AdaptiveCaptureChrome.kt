@@ -953,52 +953,68 @@ internal fun AdaptiveCaptureChrome(
             }
         }
 
-        if (stackedFamily) AnimatedVisibility(
-            visible = chromeVisible,
-            enter = fadeIn() + slideInVertically { it / 3 },
-            exit = fadeOut() + slideOutVertically { it / 3 },
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { controlDeckHeightPx = it.height },
-        ) {
+        if (stackedFamily) {
             if (compact) Column(
-                Modifier.fillMaxWidth().background(Panel).padding(vertical = 8.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { controlDeckHeightPx = it.height },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (hinge) OperatorButtonRow(state, settings)
-                presets()
-                CaptureHeldSlots(state, unlock, Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CaptureSlotStrip(slots, activeSlot, onSlot) }
-                if (settings.modeSelectorStyle == ModeSelectorStyle.DIAL) ModeDial(state, binder, onOpenSheet = openModeSheet)
-                else CaptureModeButton(modeName, openModeSheet)
-                PortraitCaptureTransport(
-                    state, binder, settings, onOpenMedia = onOpenMedia, onShowMonitoring = { togglePane(CapturePane.Monitor) },
-                    // Stacked translucent panels would compound into a darker band under the shutter.
-                    panelBackground = LocalChromeOpacity.current == null,
-                )
-            } else Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Panel)
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 8.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (hinge) OperatorButtonRow(state, settings)
-                presets()
-                CaptureHeldSlots(state, unlock, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp)) {
-                    CaptureSlotStrip(slots, activeSlot, onSlot)
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // Parameters and mode slide away during a take; the transport (its stop key) stays up.
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    enter = fadeIn() + slideInVertically { it / 3 },
+                    exit = fadeOut() + slideOutVertically { it / 3 },
                 ) {
-                    CaptureModeButton(modeName, { togglePane(CapturePane.Modes) }, expanded = pane == CapturePane.Modes)
-                    TopAction(CineIcon.MONITORING, stringResource(R.string.monitoring_tools)) { togglePane(CapturePane.Monitor) }
-                    Box(Modifier.weight(1f)) { StatusInfoBar(state, settings) }
-                    RecordingPauseButton(state) { requestRecordingPause(state, binder, it) }
-                    CaptureButton(state, binder, settings, 64.dp, labelBeside = true)
+                    Column(
+                        Modifier.fillMaxWidth().background(Panel).padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (hinge) OperatorButtonRow(state, settings)
+                        presets()
+                        CaptureHeldSlots(state, unlock, Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { CaptureSlotStrip(slots, activeSlot, onSlot) }
+                        if (settings.modeSelectorStyle == ModeSelectorStyle.DIAL) ModeDial(state, binder, onOpenSheet = openModeSheet)
+                        else CaptureModeButton(modeName, openModeSheet)
+                    }
                 }
-                progressRows()
+                Box(Modifier.fillMaxWidth()) {
+                    PortraitCaptureTransport(
+                        state, binder, settings, onOpenMedia = onOpenMedia, onShowMonitoring = { togglePane(CapturePane.Monitor) },
+                        // Stacked translucent panels would compound into a darker band under the shutter.
+                        panelBackground = LocalChromeOpacity.current == null,
+                    )
+                }
+            } else AnimatedVisibility(
+                visible = chromeVisible,
+                enter = fadeIn() + slideInVertically { it / 3 },
+                exit = fadeOut() + slideOutVertically { it / 3 },
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { controlDeckHeightPx = it.height },
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Panel)
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 8.dp, bottom = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (hinge) OperatorButtonRow(state, settings)
+                    presets()
+                    CaptureHeldSlots(state, unlock, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp)) {
+                        CaptureSlotStrip(slots, activeSlot, onSlot)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CaptureModeButton(modeName, { togglePane(CapturePane.Modes) }, expanded = pane == CapturePane.Modes)
+                        TopAction(CineIcon.MONITORING, stringResource(R.string.monitoring_tools)) { togglePane(CapturePane.Monitor) }
+                        Box(Modifier.weight(1f)) { StatusInfoBar(state, settings) }
+                        RecordingPauseButton(state) { requestRecordingPause(state, binder, it) }
+                        CaptureButton(state, binder, settings, 64.dp, labelBeside = true)
+                    }
+                    progressRows()
+                }
             }
         }
 
