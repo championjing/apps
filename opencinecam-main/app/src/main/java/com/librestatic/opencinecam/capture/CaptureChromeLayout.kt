@@ -313,3 +313,13 @@ internal fun chromeWideViewport(
         height = fitted.height,
     )
 }
+
+/** Compact portrait draws its viewfinder across the whole window unless translucent chrome owns it. */
+internal fun usesFullWindowPreview(family: CaptureLayoutFamily, translucentChrome: Boolean): Boolean =
+    family == CaptureLayoutFamily.COMPACT_PORTRAIT && !translucentChrome
+
+/** Height of the letterbox between a fitted preview and the window's bottom edge (0 when it fills). */
+internal fun bottomLetterboxDp(windowWidthDp: Float, windowHeightDp: Float, ratio: Float): Float {
+    val fitted = fittedPreviewViewport(windowWidthDp, windowHeightDp, ratio)
+    return (windowHeightDp - fitted.bottom).coerceAtLeast(0f)
+}

@@ -6,6 +6,8 @@ package com.librestatic.opencinecam.capture
 import com.librestatic.opencinecam.ui.WINDOW_LARGE_MIN_WIDTH_DP
 import com.librestatic.opencinecam.ui.WINDOW_MEDIUM_MIN_HEIGHT_DP
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CaptureChromeLayoutTest {
@@ -228,5 +230,19 @@ class CaptureChromeLayoutTest {
         )
         assert(v.left > 0f)
         assertEquals(913f, v.height, 0.01f)
+    }
+
+    @Test fun compactPortraitWideOnlyWithoutTranslucentChrome() {
+        assertTrue(usesFullWindowPreview(CaptureLayoutFamily.COMPACT_PORTRAIT, translucentChrome = false))
+        assertFalse(usesFullWindowPreview(CaptureLayoutFamily.COMPACT_PORTRAIT, translucentChrome = true))
+        assertFalse(usesFullWindowPreview(CaptureLayoutFamily.STACKED, translucentChrome = false))
+        assertFalse(usesFullWindowPreview(CaptureLayoutFamily.SIDE_RAILS, translucentChrome = false))
+        assertFalse(usesFullWindowPreview(CaptureLayoutFamily.INSPECTOR, translucentChrome = false))
+    }
+
+    @Test fun bottomLetterboxTracksAspectRatio() {
+        assertEquals(91.16f, bottomLetterboxDp(411f, 913f, 9f / 16f), 0.05f)
+        assertEquals(182.5f, bottomLetterboxDp(411f, 913f, 3f / 4f), 0.05f)
+        assertEquals(0f, bottomLetterboxDp(411f, 913f, 1f / 2.39f), 0.05f)
     }
 }
