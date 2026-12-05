@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>口播字幕滚动器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#0a0a0a;color:#fff;display:flex;flex-direction:column;transition:background .3s}
+
+/* === 顶部栏 === */
+#topbar{flex-shrink:0;height:56px;background:rgba(20,20,20,.95);backdrop-filter:blur(8px);border-bottom:1px solid rgba(128,128,128,.2);display:flex;align-items:center;padding:0 12px;gap:10px;transition:height .3s;z-index:100;overflow:hidden}
+#topbar.expanded{height:auto;min-height:56px;flex-wrap:wrap;padding:12px 16px}
+
+/* 顶部栏按钮 */
+.topbar-btn{width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;transition:all .2s;font-family:inherit}
+.topbar-btn:hover{transform:scale(1.05)}
+#toggle-btn{background:#333;color:#fff}
+#topbar-play-btn{background:#4a9eff;color:#fff}
+#topbar-play-btn:hover{background:#3a8eef}
+#topbar-play-btn:active{transform:scale(.95)}
+
+/* 折叠时隐藏内容 */
+#topbar:not(.expanded) .topbar-content{display:none}
+
+/* 展开内容 */
+.topbar-content{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;width:100%;margin-top:8px}
+
+/* 输入区（主页面中央） */
+#input-overlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:600px;z-index:10;background:rgba(20,20,20,.95);backdrop-filter:blur(8px);border:1px solid rgba(128,128,128,.3);border-radius:16px;padding:24px;transition:opacity .3s,visibility .3s}
+#input-overlay.hidden{opacity:0;visibility:hidden;pointer-events:none}
+#input-overlay h2{font-size:18px;margin-bottom:14px;font-weight:600;text-align:center}
+#text-input{width:100%;height:150px;background:#1a1a1a;color:#fff;border:1px solid #333;border-radius:8px;padding:10px;font-size:14px;resize:vertical;font-family:inherit;line-height:1.6}
+#text-input:focus{outline:none;border-color:#4a9eff}
+.input-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center;justify-content:center}
+.btn{padding:10px 20px;border:none;border-radius:8px;font-size:14px;cursor:pointer;font-family:inherit;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:#4a9eff;color:#fff}
+.btn-primary:hover{background:#3a8eef}
+.btn-secondary{background:#333;color:#fff}
+.btn-secondary:hover{background:#444}
+.btn-file{position:relative;overflow:hidden}
+.btn-file input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#char-count{font-size:12px;color:#888}
+
+/* 控制组（横向） */
+.control-group{display:flex;flex-direction:column;gap:6px}
+.control-label{font-size:12px;color:#888;white-space:nowrap}
+.chip-group{display:flex;gap:4px;flex-wrap:wrap}
+.chip{padding:5px 10px;border:1px solid #444;border-radius:16px;background:transparent;color:#ccc;font-size:13px;cursor:pointer;transition:all .15s;font-family:inherit;line-height:1.4}
+.chip:hover{border-color:#666;color:#fff}
+.chip.active{background:#4a9eff;border-color:#4a9eff;color:#fff}
+.color-chip{width:28px;height:28px;border-radius:50%;border:2px solid #555;cursor:pointer;transition:all .15s;padding:0}
+.color-chip:hover{transform:scale(1.1)}
+.color-chip.active{border-color:#fff;transform:scale(1.15)}
+
+/* 回到开头按钮 */
+#rewind-btn{padding:8px 14px;border:none;border-radius:8px;background:#333;color:#fff;font-size:13px;cursor:pointer;font-family:inherit;transition:all .2s;align-self:flex-start}
+#rewind-btn:hover{background:#444}
+
+/* === 播放区 === */
+#play-section{flex:1;position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#subtitle-container{position:absolute;width:100%;padding:0 5%;will-change:transform;line-height:1.8}
+#subtitle-container p{margin-bottom:1em;word-break:break-word}
+#end-message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:18px;color:#888;display:none;text-align:center}
+#play-section.show-end #end-message{display:block}
+
+/* 阅读框 */
+#reading-frame{position:absolute;left:5%;right:5%;height:calc(3 * 1.8em);top:50%;transform:translateY(-50%);border:2px solid rgba(74,158,255,.6);border-radius:12px;background:rgba(74,158,255,.08);pointer-events:none;z-index:4;box-shadow:0 0 20px rgba(74,158,255,.15),inset 0 0 30px rgba(74,158,255,.05);transition:top .3s,transform .3s;opacity:0;visibility:hidden}
+#play-section.active #reading-frame{opacity:1;visibility:visible}
+#reading-frame::before,#reading-frame::after{content:'';position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(74,158,255,.5),transparent)}
+#reading-frame::before{top:33.33%}
+#reading-frame::after{top:66.66%}
+/* 阅读框外的遮罩 */
+#play-section .mask-top,#play-section .mask-bottom{position:absolute;left:0;right:0;pointer-events:none;z-index:3;transition:opacity .3s;opacity:0;visibility:hidden}
+#play-section.active .mask-top,#play-section.active .mask-bottom{opacity:1;visibility:visible}
+#play-section .mask-top{top:0;background:linear-gradient(to bottom,rgba(0,0,0,.7) 0%,rgba(0,0,0,.3) 70%,transparent 100%)}
+#play-section .mask-bottom{bottom:0;background:linear-gradient(to top,rgba(0,0,0,.7) 0%,rgba(0,0,0,.3) 70%,transparent 100%)}
+
+/* 起始位置指示线 */
+#start-indicator{position:absolute;left:0;width:100%;height:2px;background:rgba(74,158,255,.4);pointer-events:none;display:none;z-index:5}
+#start-indicator.show{display:block}
+
+/* 响应式 */
+@media(max-width:768px){
+  #topbar{height:48px;padding:0 10px}
+  .topbar-btn{width:36px;height:36px;font-size:16px}
+  .topbar-content{gap:14px}
+  .chip{padding:4px 8px;font-size:12px}
+  .control-label{font-size:11px}
+  #text-input{height:100px;font-size:13px}
+  #subtitle-container{padding:0 6%}
+}
+</style>
+</head>
+<body>
+
+<!-- 顶部栏 -->
+<div id="topbar">
+  <button class="topbar-btn" id="toggle-btn" title="展开/收起设置">☰</button>
+  <button class="topbar-btn" id="topbar-play-btn" title="开始/暂停">▶</button>
+
+  <div class="topbar-content">
+    <!-- 回到开头 -->
+    <button id="rewind-btn">⏮ 回到开头</button>
+
+    <!-- 起始位置 -->
+    <div class="control-group">
+      <span class="control-label">起始位置</span>
+      <div class="chip-group" id="position-group">
+        <button class="chip" data-pos="top">上</button>
+        <button class="chip active" data-pos="middle">中</button>
+        <button class="chip" data-pos="bottom">下</button>
+      </div>
+    </div>
+
+    <!-- 速度 -->
+    <div class="control-group">
+      <span class="control-label">速度</span>
+      <div class="chip-group" id="speed-group">
+        <button class="chip" data-speed="0.1">0.1x</button>
+        <button class="chip active" data-speed="0.2">0.2x</button>
+        <button class="chip" data-speed="0.5">0.5x</button>
+        <button class="chip" data-speed="1">1x</button>
+        <button class="chip" data-speed="1.5">1.5x</button>
+        <button class="chip" data-speed="2">2x</button>
+      </div>
+    </div>
+
+    <!-- 字号 -->
+    <div class="control-group">
+      <span class="control-label">字号</span>
+      <div class="chip-group" id="fontsize-group">
+        <button class="chip" data-size="small">小</button>
+        <button class="chip active" data-size="medium">中</button>
+        <button class="chip" data-size="large">大</button>
+        <button class="chip" data-size="xlarge">特大</button>
+      </div>
+    </div>
+
+    <!-- 背景色 -->
+    <div class="control-group">
+      <span class="control-label">背景色</span>
+      <div class="chip-group" id="bgcolor-group">
+        <button class="color-chip active" data-bg="#0a0a0a" style="background:#0a0a0a" title="黑"></button>
+        <button class="color-chip" data-bg="#1a1a2e" style="background:#1a1a2e" title="深蓝"></button>
+        <button class="color-chip" data-bg="#2d2d2d" style="background:#2d2d2d" title="深灰"></button>
+        <button class="color-chip" data-bg="#f5f0e8" style="background:#f5f0e8" title="米色"></button>
+        <button class="color-chip" data-bg="#ffffff" style="background:#ffffff" title="白"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 播放区 -->
+<div id="play-section">
+  <div class="mask-top" id="mask-top"></div>
+  <div class="mask-bottom" id="mask-bottom"></div>
+  <div id="reading-frame"></div>
+  <div id="start-indicator"></div>
+  <div id="subtitle-container"></div>
+  <div id="end-message">— 已到底部 —</div>
+
+  <!-- 输入覆盖层（无内容时显示） -->
+  <div id="input-overlay">
+    <h2>口播字幕滚动器</h2>
+    <textarea id="text-input" placeholder="在此粘贴字幕文本，或点击下方导入文件..."></textarea>
+    <div class="input-actions">
+      <button class="btn btn-primary" id="start-btn">▶ 开始</button>
+      <button class="btn btn-secondary btn-file">
+        📁 导入文件
+        <input type="file" id="file-input" accept=".txt,.srt,.ass">
+      </button>
+      <span id="char-count">0 字</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // === 状态 ===
+  var state = {
+    text: '',
+    isPlaying: false,
+    isPaused: false,
+    rafId: null,
+    currentY: 0,
+    speed: '0.2',
+    position: 'middle',
+    fontSize: 'medium',
+    bgColor: '#0a0a0a',
+    isDragging: false,
+    dragStartY: 0,
+    dragStartTranslateY: 0,
+    hasStarted: false,
+    frameHeight: 0
+  };
+
+  // === DOM ===
+  var topbar = document.getElementById('topbar');
+  var toggleBtn = document.getElementById('toggle-btn');
+  var topbarPlayBtn = document.getElementById('topbar-play-btn');
+  var textInput = document.getElementById('text-input');
+  var charCount = document.getElementById('char-count');
+  var startBtn = document.getElementById('start-btn');
+  var fileInput = document.getElementById('file-input');
+  var rewindBtn = document.getElementById('rewind-btn');
+  var playSection = document.getElementById('play-section');
+  var subtitleContainer = document.getElementById('subtitle-container');
+  var endMessage = document.getElementById('end-message');
+  var startIndicator = document.getElementById('start-indicator');
+  var readingFrame = document.getElementById('reading-frame');
+  var maskTop = document.getElementById('mask-top');
+  var maskBottom = document.getElementById('mask-bottom');
+  var inputOverlay = document.getElementById('input-overlay');
+
+  // === 字号映射 ===
+  var fontSizeMap = {
+    small: 16,
+    medium: 22,
+    large: 30,
+    xlarge: 40
+  };
+
+  // === 速度映射 (px per frame at 60fps) ===
+  var speedMap = {
+    '0.1': 0.1,
+    '0.2': 0.2,
+    '0.5': 0.5,
+    '1': 1,
+    '1.5': 1.5,
+    '2': 2
+  };
+
+  // === 文字颜色自动跟随背景 ===
+  function getTextColor(bg){
+    var hex = bg.replace('#','');
+    var r = parseInt(hex.substr(0,2),16);
+    var g = parseInt(hex.substr(2,2),16);
+    var b = parseInt(hex.substr(4,2),16);
+    var luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
+    return luminance > 0.5 ? '#1a1a1a' : '#ffffff';
+  }
+
+  // === 更新背景色和文字色 ===
+  function applyBgColor(bg){
+    state.bgColor = bg;
+    document.body.style.background = bg;
+    var textColor = getTextColor(bg);
+    subtitleContainer.style.color = textColor;
+    updateFramePosition();
+  }
+
+  // === 更新字号 ===
+  function applyFontSize(size){
+    state.fontSize = size;
+    var px = fontSizeMap[size];
+    subtitleContainer.style.fontSize = px + 'px';
+    var frameHeight = 3 * 1.8 * px;
+    state.frameHeight = frameHeight;
+    readingFrame.style.height = frameHeight + 'px';
+    updateFramePosition();
+  }
+
+  // === 更新阅读框位置 ===
+  function updateFramePosition(){
+    if(!state.frameHeight) return;
+    var playHeight = playSection.offsetHeight;
+    var fh = state.frameHeight;
+    var frameTop;
+    if(state.position === 'top'){
+      frameTop = 0;
+    } else if(state.position === 'middle'){
+      frameTop = (playHeight - fh) / 2;
+    } else {
+      frameTop = playHeight - fh;
+    }
+    readingFrame.style.top = frameTop + 'px';
+    readingFrame.style.transform = 'none';
+    maskTop.style.height = frameTop + 'px';
+    maskBottom.style.height = (playHeight - frameTop - fh) + 'px';
+    var maskAlpha = '0,0,0';
+    maskTop.style.background = 'linear-gradient(to bottom,rgba(' + maskAlpha + ',.7) 0%,rgba(' + maskAlpha + ',.3) 70%,transparent 100%)';
+    maskBottom.style.background = 'linear-gradient(to top,rgba(' + maskAlpha + ',.7) 0%,rgba(' + maskAlpha + ',.3) 70%,transparent 100%)';
+  }
+
+  // === 侧栏折叠 ===
+  toggleBtn.addEventListener('click', function(){
+    topbar.classList.toggle('expanded');
+  });
+
+  // === 字数统计 ===
+  textInput.addEventListener('input', function(){
+    charCount.textContent = textInput.value.length + ' 字';
+  });
+
+  // === 文件导入 ===
+  fileInput.addEventListener('change', function(e){
+    var file = e.target.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      var content = ev.target.result;
+      if(file.name.toLowerCase().endsWith('.srt')){
+        content = content.replace(/^\d+\s*$/gm,'')
+                         .replace(/\d{2}:\d{2}:\d{2},\d{3}\s*-->\s*\d{2}:\d{2}:\d{2},\d{3}/g,'')
+                         .replace(/\n{3,}/g,'\n\n')
+                         .trim();
+      }
+      if(file.name.toLowerCase().endsWith('.ass')){
+        var lines = content.split('\n');
+        var dialogues = [];
+        for(var i=0;i<lines.length;i++){
+          if(lines[i].indexOf('Dialogue:') === 0){
+            var parts = lines[i].split(',');
+            if(parts.length >= 10){
+              dialogues.push(parts.slice(9).join(',').replace(/\\N/g,'\n').replace(/\{[^}]*\}/g,''));
+            }
+          }
+        }
+        content = dialogues.join('\n');
+      }
+      textInput.value = content;
+      charCount.textContent = content.length + ' 字';
+    };
+    reader.readAsText(file, 'UTF-8');
+  });
+
+  // === 渲染字幕 ===
+  function renderSubtitles(text){
+    var paragraphs = text.split(/\n+/).filter(function(l){return l.trim().length>0;});
+    var html = '';
+    for(var i=0;i<paragraphs.length;i++){
+      html += '<p>' + escapeHtml(paragraphs[i]) + '</p>';
+    }
+    subtitleContainer.innerHTML = html;
+  }
+
+  function escapeHtml(str){
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // === 获取起始Y偏移 ===
+  function getStartOffset(){
+    var playHeight = playSection.offsetHeight;
+    if(!state.frameHeight) return 0;
+    if(state.position === 'top'){
+      return 0;
+    } else if(state.position === 'middle'){
+      return (playHeight - state.frameHeight) / 2;
+    } else {
+      return playHeight - state.frameHeight;
+    }
+  }
+
+  // === 获取滚动终点 ===
+  function getEndY(){
+    var playHeight = playSection.offsetHeight;
+    var contentHeight = subtitleContainer.offsetHeight;
+    return playHeight - contentHeight;
+  }
+
+  // === 显示起始指示线 ===
+  function showStartIndicator(){
+    var offset = getStartOffset();
+    startIndicator.style.top = offset + 'px';
+    startIndicator.classList.add('show');
+    setTimeout(function(){
+      startIndicator.classList.remove('show');
+    }, 2000);
+  }
+
+  // === 开始播放 ===
+  function startPlayback(){
+    var text = textInput.value.trim();
+    if(!text){
+      alert('请先输入或导入字幕文本');
+      inputOverlay.classList.remove('hidden');
+      return;
+    }
+    state.text = text;
+    renderSubtitles(text);
+    applyFontSize(state.fontSize);
+    applyBgColor(state.bgColor);
+    inputOverlay.classList.add('hidden');
+    topbar.classList.remove('expanded');
+    playSection.classList.add('active');
+    requestAnimationFrame(function(){
+      state.currentY = getStartOffset();
+      subtitleContainer.style.transform = 'translateY(' + state.currentY + 'px)';
+      showStartIndicator();
+      state.hasStarted = true;
+      state.isPlaying = true;
+      state.isPaused = false;
+      topbarPlayBtn.textContent = '⏸';
+      animate();
+    });
+  }
+
+  // === 动画循环 ===
+  function animate(){
+    if(!state.isPlaying) return;
+    var endY = getEndY();
+    if(state.currentY <= endY){
+      state.isPlaying = false;
+      state.currentY = endY;
+      subtitleContainer.style.transform = 'translateY(' + state.currentY + 'px)';
+      topbarPlayBtn.textContent = '▶';
+      playSection.classList.add('show-end');
+      return;
+    }
+    state.currentY -= speedMap[state.speed];
+    subtitleContainer.style.transform = 'translateY(' + state.currentY + 'px)';
+    state.rafId = requestAnimationFrame(animate);
+  }
+
+  // === 暂停 ===
+  function pause(){
+    if(state.rafId){
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
+    state.isPlaying = false;
+    state.isPaused = true;
+    topbarPlayBtn.textContent = '▶';
+  }
+
+  // === 继续 ===
+  function resume(){
+    if(!state.hasStarted) return;
+    playSection.classList.remove('show-end');
+    state.isPlaying = true;
+    state.isPaused = false;
+    topbarPlayBtn.textContent = '⏸';
+    animate();
+  }
+
+  // === 侧栏播放/暂停按钮 ===
+  topbarPlayBtn.addEventListener('click', function(){
+    if(state.isPlaying){
+      pause();
+    } else if(state.hasStarted){
+      resume();
+    } else {
+      startPlayback();
+    }
+  });
+
+  // === 开始按钮 ===
+  startBtn.addEventListener('click', startPlayback);
+
+  // === 回到开头 ===
+  rewindBtn.addEventListener('click', function(){
+    if(!state.hasStarted) return;
+    pause();
+    playSection.classList.remove('show-end');
+    state.currentY = getStartOffset();
+    subtitleContainer.style.transform = 'translateY(' + state.currentY + 'px)';
+    showStartIndicator();
+  });
+
+  // === 起始位置选择 ===
+  document.getElementById('position-group').addEventListener('click', function(e){
+    var chip = e.target.closest('.chip');
+    if(!chip) return;
+    var siblings = this.querySelectorAll('.chip');
+    for(var i=0;i<siblings.length;i++) siblings[i].classList.remove('active');
+    chip.classList.add('active');
+    state.position = chip.dataset.pos;
+    updateFramePosition();
+    if(!state.hasStarted){
+      showStartIndicator();
+    }
+  });
+
+  // === 速度选择 ===
+  document.getElementById('speed-group').addEventListener('click', function(e){
+    var chip = e.target.closest('.chip');
+    if(!chip) return;
+    var siblings = this.querySelectorAll('.chip');
+    for(var i=0;i<siblings.length;i++) siblings[i].classList.remove('active');
+    chip.classList.add('active');
+    state.speed = chip.dataset.speed;
+  });
+
+  // === 字号选择 ===
+  document.getElementById('fontsize-group').addEventListener('click', function(e){
+    var chip = e.target.closest('.chip');
+    if(!chip) return;
+    var siblings = this.querySelectorAll('.chip');
+    for(var i=0;i<siblings.length;i++) siblings[i].classList.remove('active');
+    chip.classList.add('active');
+    applyFontSize(chip.dataset.size);
+  });
+
+  // === 背景色选择 ===
+  document.getElementById('bgcolor-group').addEventListener('click', function(e){
+    var chip = e.target.closest('.color-chip');
+    if(!chip) return;
+    var siblings = this.querySelectorAll('.color-chip');
+    for(var i=0;i<siblings.length;i++) siblings[i].classList.remove('active');
+    chip.classList.add('active');
+    applyBgColor(chip.dataset.bg);
+  });
+
+  // === 拖拽 ===
+  function onPointerDown(e){
+    if(!state.hasStarted) return;
+    e.preventDefault();
+    state.isDragging = true;
+    state.dragStartY = e.clientY;
+    state.dragStartTranslateY = state.currentY;
+    if(state.isPlaying){
+      pause();
+    }
+    playSection.style.cursor = 'grabbing';
+  }
+
+  function onPointerMove(e){
+    if(!state.isDragging) return;
+    e.preventDefault();
+    var deltaY = e.clientY - state.dragStartY;
+    var newY = state.dragStartTranslateY + deltaY;
+    var endY = getEndY();
+    var maxY = getStartOffset() + 100;
+    if(newY > maxY) newY = maxY;
+    if(newY < endY) newY = endY;
+    state.currentY = newY;
+    subtitleContainer.style.transform = 'translateY(' + state.currentY + 'px)';
+    playSection.classList.remove('show-end');
+  }
+
+  function onPointerUp(e){
+    if(!state.isDragging) return;
+    state.isDragging = false;
+    playSection.style.cursor = '';
+  }
+
+  playSection.addEventListener('pointerdown', onPointerDown);
+  document.addEventListener('pointermove', onPointerMove);
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', onPointerUp);
+
+  playSection.addEventListener('touchstart', function(e){
+    if(state.hasStarted) e.preventDefault();
+  }, {passive: false});
+
+  // === 键盘快捷键 ===
+  document.addEventListener('keydown', function(e){
+    if(!state.hasStarted) return;
+    if(e.key === ' '){
+      e.preventDefault();
+      if(state.isPlaying) pause(); else resume();
+    }
+  });
+
+  // === 窗口大小变化 ===
+  window.addEventListener('resize', function(){
+    updateFramePosition();
+    if(state.hasStarted && !state.isPlaying){
+      subtitleContainer.style.transform = 'translateY(' + state.currentY + 'px)';
+    }
+  });
+
+})();
+</script>
+</body>
+</html>

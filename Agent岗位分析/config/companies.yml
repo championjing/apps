@@ -1,0 +1,163 @@
+meta:
+  updated_at: '2026-11-28'
+  scope: 国内大厂 + 国内 AI 公司
+  note: 仅 status=adapted 的源参与本轮采集；status=registered 的只登记官方入口，不抓取、不产出记录
+
+sources:
+  - name: 腾讯
+    tier: bigtech
+    adapter: tencent
+    careers_url: https://careers.tencent.com
+    status: adapted
+    verified_at: '2026-11-28'
+  - name: 字节跳动
+    tier: bigtech
+    adapter: atsx
+    host: https://jobs.bytedance.com
+    careers_url: https://jobs.bytedance.com/experienced/position
+    status: adapted
+    verified_at: '2026-11-28'
+
+  - name: 阿里巴巴
+    tier: bigtech
+    adapter: render
+    careers_url: https://talent.alibaba.com/
+    status: adapted
+    verified_at: '2026-12-05'
+    note: 渲染拦截 /position/search 明文接口
+  - name: 蚂蚁集团
+    tier: bigtech
+    adapter: render
+    careers_url: https://talent.antgroup.com/off-campus
+    status: adapted
+    verified_at: '2026-12-05'
+    note: 渲染拦截 /social/position/search 明文接口，字段与阿里同构
+  - name: 百度
+    tier: bigtech
+    adapter: baidu
+    careers_url: https://talent.baidu.com/external/baidu/index.html
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 美团
+    tier: bigtech
+    adapter: meituan
+    careers_url: https://zhaopin.meituan.com/web/social
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 京东
+    tier: bigtech
+    adapter: jd
+    careers_url: https://zhaopin.jd.com/
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 小红书
+    tier: bigtech
+    adapter: xiaohongshu
+    careers_url: https://job.xiaohongshu.com/social/position
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 滴滴
+    tier: bigtech
+    adapter: didi
+    careers_url: https://talent.didiglobal.com/social/list/1
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 小米
+    tier: bigtech
+    adapter: xiaomi
+    careers_url: https://hr.xiaomi.com/job/list
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 华为
+    tier: bigtech
+    careers_url: https://career.huawei.com/cn/social-recruitment
+    status: blocked
+    note: 社招列表接口需深交互/登录，calculateSocialRecruitmentJob 仅返回岗位族统计，列表接口未稳定触发
+  - name: 网易
+    tier: bigtech
+    adapter: netease
+    careers_url: https://hr.163.com/
+    status: adapted
+    verified_at: '2026-12-05'
+
+  - name: DeepSeek
+    tier: ai_startup
+    adapter: render
+    careers_url: https://app.mokahr.com/social-recruitment/high-flyer/140576
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 月之暗面 Kimi
+    tier: ai_startup
+    adapter: render
+    careers_url: https://app.mokahr.com/social-recruitment/moonshot/148506
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: MiniMax
+    tier: ai_startup
+    adapter: atsx
+    adapter_source: minimax
+    api: https://vrfi1sk8a0.jobs.feishu.cn/api/v1/search/job/posts
+    referer: https://vrfi1sk8a0.jobs.feishu.cn/379481/
+    careers_url: https://vrfi1sk8a0.jobs.feishu.cn/379481/
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 智谱 AI
+    tier: ai_startup
+    careers_url: https://app.mokahr.com/zphz
+    status: blocked
+    note: Moka slug zphz 失效(/zphz 返回页面不存在)，需有效 social-recruitment id；官网无招聘入口
+  - name: 阶跃星辰
+    tier: ai_startup
+    adapter: render
+    careers_url: https://app.mokahr.com/social-recruitment/step/94904
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 百川智能
+    tier: ai_startup
+    adapter: atsx
+    adapter_source: baichuan
+    api: https://cq6qe6bvfr6.jobs.feishu.cn/api/v1/search/job/posts
+    referer: https://cq6qe6bvfr6.jobs.feishu.cn/baichuanzhaopin
+    careers_url: https://careers.baichuan-inc.com/
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 零一万物
+    tier: ai_startup
+    adapter: atsx
+    adapter_source: lingyi
+    api: https://01ai.jobs.feishu.cn/api/v1/search/job/posts
+    referer: https://01ai.jobs.feishu.cn/index/
+    careers_url: https://01ai.jobs.feishu.cn/index/
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 面壁智能
+    tier: ai_startup
+    careers_url: https://www.modelbest.cn/
+    status: blocked
+    note: 官网“加入我们”无跳转、无 iframe/外链，未发现自有 ATS 入口
+  - name: 商汤
+    tier: ai_startup
+    adapter: atsx
+    adapter_source: sensetime
+    api: https://hr-jobs.sensetime.com/api/v1/search/job/posts
+    referer: https://hr-jobs.sensetime.com/exp/position/list
+    careers_url: https://hr.sensetime.com/
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 旷视
+    tier: ai_startup
+    adapter: render
+    careers_url: https://app.mokahr.com/social-recruitment/megviihr/38641
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 科大讯飞
+    tier: ai_startup
+    adapter: beisen
+    careers_url: https://iflytek.zhiye.com/social/jobs
+    status: adapted
+    verified_at: '2026-12-05'
+  - name: 字节 Seed / 豆包
+    tier: ai_startup
+    careers_url: https://jobs.bytedance.com/experienced/position
+    status: merged
+    note: 岗位已在字节跳动源内按关键词覆盖，不单独重复采集

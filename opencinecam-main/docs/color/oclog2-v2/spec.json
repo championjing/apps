@@ -1,0 +1,93 @@
+{
+  "curve": {
+    "forward": "0.10 + 0.80 * ln(1 + 50*x) / ln(51)",
+    "inverse": "(exp(ln(51) * ((y - 0.10) / 0.80)) - 1) / 50",
+    "middleGrayCode": 0.5685019750275356,
+    "middleGrayLinear": 0.18
+  },
+  "domain": {
+    "componentApplication": "independent RGB components",
+    "encoding": "scene-linear",
+    "gamut": "ITU-R BT.2020",
+    "invalidInput": "reject non-finite or out-of-domain values in the normative reference",
+    "maximum": 1,
+    "minimum": 0
+  },
+  "driverSamplerShaderSha256": {
+    "HLG10_BT2020": "41e87f366a5e89a0e78e5775147d080a0d82e54ec6b2c4afbb46a86e49107ffa",
+    "SDR_BT709_ISP": "bdb5d9f3db71d3d6d37a065e9d1a4d7f660e4c8ce98ceb2fa701dc71e10f997b"
+  },
+  "id": "com.librestatic.opencinecam.color.oclog2",
+  "middleGreyReference": {
+    "application": "runtime scene-linear gain (uniform uSceneGain) applied before OCLog2; recorded in the sidecar transform",
+    "default": "NATIVE",
+    "highlightBoundary": "MATCH_SDR clips HLG scene light above 1 / tierGreyRatio (about 0.752 HLG signal)",
+    "hlgGreyLinear": "0.38^2 / 3 (ITU-R BT.2408 18% grey at 38% HLG signal, inverse BT.2100 HLG OETF)",
+    "modes": {
+      "MATCH_HLG": {
+        "HLG10_BT2020": "1",
+        "SDR_BT709_ISP": "1 / tierGreyRatio"
+      },
+      "MATCH_SDR": {
+        "HLG10_BT2020": "tierGreyRatio",
+        "SDR_BT709_ISP": "1"
+      },
+      "NATIVE": {
+        "HLG10_BT2020": "1",
+        "SDR_BT709_ISP": "1"
+      }
+    },
+    "sdrGreyLinear": "0.18 (inverse BT.709 OETF of the 18% grey code)",
+    "tierGreyRatio": 3.739612188365651
+  },
+  "precision": {
+    "cpuAbsoluteTolerance": 1e-12,
+    "gpuAbsoluteTolerance": 2e-05,
+    "lut1dAbsoluteTolerance": 2e-05,
+    "lut3dAbsoluteTolerance": 2e-05,
+    "reference": "decimal-50",
+    "rounding": "no normative quantization; generated text uses 15 fractional decimal places",
+    "transportBoundary": "GLSL, DCTL, and LUT transports clamp to their declared domains"
+  },
+  "range": {
+    "blackCode": 0.1,
+    "container": "full",
+    "whiteCode": 0.9
+  },
+  "runtimeShaderSha256": {
+    "HLG10_BT2020": "66ba3a4d5c432c935110f4639e64eb894b3a334a7397ce80fe139f9b787233aa",
+    "SDR_BT709_ISP": "25db8970358056bc48d4aa3ed1540979af82764c58bae9a76d56a250cce9a0f8"
+  },
+  "schema": "opencinecam-oclog2-spec-v1",
+  "sourceTiers": {
+    "HLG10_BT2020": {
+      "claimBoundary": "exact tuple requires physical qualification",
+      "input": "Camera2 HLG10 + BT2020_HLG PRIVATE surface",
+      "preTransform": "inverse HLG OETF and BT.709-to-BT.2020 matrix (stream measured with BT.709 primaries despite its BT.2020 tag)"
+    },
+    "SDR_BT709_ISP": {
+      "bt709ToBt2020GlslColumnMajor": [
+        [
+          0.627404,
+          0.069097,
+          0.016391
+        ],
+        [
+          0.329283,
+          0.91954,
+          0.088013
+        ],
+        [
+          0.043313,
+          0.011362,
+          0.895595
+        ]
+      ],
+      "claimBoundary": "ISP-derived; no source HDR, gamut, or bit-depth claim",
+      "input": "Camera2 STANDARD PRIVATE surface",
+      "preTransform": "assumed inverse BT.709 OETF and BT.709-to-BT.2020 matrix"
+    }
+  },
+  "status": "normative-host-contract",
+  "version": "2.0.0"
+}

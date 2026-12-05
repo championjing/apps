@@ -1,8 +1,13 @@
 # 音频管线迁移方案：xiaomi15U-V → OpenCineCam
 
 日期：2026-11-30
-状态：**v2 已修订待实施**
+状态：**v2 已修订；容器方案补充见 §9（已落地，v4 调整）**
 修订记录：
+- **v4（2026-12-03）**：原视频也要带音轨，WAV 继续保留，相册提供“原声合成”。
+  录后把 WAV 编码成 AAC 追加进原 MP4（24bit WAV 先降到 16bit 再编码）；
+  只有在追加失败时才自动生成无损 MOV；成功时由相册手动合成。
+- **v3（2026-12-03）**：新增 §9，记录当前落地的“WAV 旁车 + 录后无损 MOV
+  合并”方案，并说明为何不在录制期直接写 MOV。
 - **v2（2026-11-30）**：增加**外接麦克风直通模式**（ADR-0038），推翻 v1 §1/§3.2
   的"保留全部处理链"设计；§3.1 回退从"PCM16+Widening 拓宽冒充 24bit"改为
   **分级直通 + 显式降级**；§3.3 `appendPcm24` 泛化为 `appendPcm(sampleSize)`；
@@ -299,8 +304,10 @@ AAudio(LOW_LATENCY, 48k/2ch, 24bit) → ring
 ## 6. 实施阶段
 
 1. **P1 native 采集内核**：移植 `ringbuf.h` + `occ_aaudio24_jni.cpp` +
-   `Aaudio24PcmInput`，接入 `PcmInputs.open()` 路由，先以 float32 读出
-   对接现有链路（行为回归）；
+   `Aaudio24PcmInput`，接入 `PcmInputs.open()` 路由（v2 裁决：直接走无损
+   终态，**不经 PCM16 narrowing 过渡桥**——P1 期间现有 AAC 链路的对接
+   仅作为行为回归验证手段，`NarrowingPcmInput` 保留为测试/调试基建，
+   生产路由直达 P2 的 PCM 暂存）；
 2. **P2 处理链位深切换 + 模式分流**（v2）：feeder 改 float32 域，
    SoftAgc/EQ 适配；**实现直通分支**（外接旁路直写、内置走处理链），
    `EmbeddedAac` → `EmbeddedPcm`（PCM 暂存文件）；字节级直通断言
@@ -309,6 +316,9 @@ AAudio(LOW_LATENCY, 48k/2ch, 24bit) → ring
    `Mp4AudioAppender.appendPcm(sampleSize)`（24/16），edts 对齐；
 4. **P4 收尾**：overrun/能力 Knowledge 声明、直通分级 UI 明示、
    崩溃恢复兼容、真机验证矩阵、删除临时文件生命周期管理。
+
+P2 与 P3 的实施顺序不强制先后：P3 的 `appendPcm` 桌面端可独立先行
+（合成 PCM → 容器断言），P2 落地后两者在 take 收尾处汇合。
 
 每阶段独立可验证：P1 后现有 AAC 链路应无回归；P2 后可产出 WAV 等价
 数据（内置）与字节级直通数据（外接）；P3 后产出最终 MP4+ipcm。
@@ -352,3 +362,79 @@ AAudio(LOW_LATENCY, 48k/2ch, 24bit) → ring
   均可见且如实；
 - 真机 30 分钟长录：零丢帧、overrun=0、A/V 偏移在时钟契约阈值内；
 - 崩溃恢复与音轨重试追加路径可用。
+
+## 9. 容器方案补充：录制期不直接写 MOV（2026-12-03）
+
+本节记录一个与 §3.3 并行、且当前已落地的决策：**录制期继续写 MP4，音频独立
+存 WAV，录完后自动或手动合并为无损 MOV**。§3.3 的 `ipcm` 内嵌音轨仍是未来
+候选，本节不删除它，只说明当前实现为何不选“录制中直接写 MOV”。
+
+### 9.1 最终采用的方案
+
+| 环节 | 行为 |
+|---|---|
+| 音频落盘 | 默认 `AudioOutputFormat.WAV_PCM`，48 kHz / 24bit / 立体声，独立 WAV 旁车 |
+| 视频落盘 | 继续由现有 MP4 录制路线写出（GPU 路线的 `MediaMuxer`、高速路线的 `MediaRecorder`） |
+| 原视频音轨 | 录后把 WAV 编码为 AAC（默认 320 kbps）追加进**原 MP4**：24bit WAV 先降到 16bit 再交给 AAC 编码器；WAV 原样保留 |
+| 自动合并 | 仅当 AAC 追加失败时才后台生成同目录 `<原名>_with_audio.mov`，避免默认多一份文件 |
+| 手动重做 | 相册视频 take 的菜单与详情页提供“原声合成”（`Merge audio`），只对手机存储、带 WAV 的 `VIDEO` 显示 |
+| 合成内容 | 视频轨 HEVC **原样复制**；音频轨 24bit PCM `in24`；不重编码 |
+| 默认输入 | `AudioSourceSelection.LOW_LATENCY`，AGC 默认关闭，走已验证的 AAudio UNPROCESSED 路径 |
+
+已落地位置：
+
+- 原生：`media/src/main/cpp/occ_mov_jni.cpp`、`mov_muxer.{h,cpp}`、
+  `nal_parse.{h,cpp}`、`CMakeLists.txt` 的 `occ_mov`。
+- Kotlin：`media/.../video/MovAudioMuxerNative.kt`、`LosslessMovMuxer.kt`。
+- App：`storage/TakeAudioMerge.kt`（MediaStore 新行、失败删除半成品）、
+  `service/CaptureServicePreviewListener.kt`（WAV → AAC 追加进原 MP4；
+  追加失败时的自动合并兜底）、`storage/TakeAudioAppend.kt`（16/24bit WAV
+  解析，24→16bit 舍入转换）、`gallery/MediaGrid.kt` 与
+  `gallery/MediaInspector.kt`（原声合成入口）、`gallery/MediaCatalogScreen.kt`
+  （合成对话框）。
+
+### 9.2 为什么不在录制过程中直接生成 MOV
+
+不是技术上做不到，而是在当前架构下成本与风险显著更高：
+
+1. **Android 平台 muxer 不支持 MOV + PCM**。现有实时路线固定写 MP4：
+   `MuxerActor` 使用 `AndroidMediaMuxerSink` 的 `MUXER_OUTPUT_MPEG_4`；
+   高速/内嵌音频路线使用 `MediaRecorder` 的 `MPEG_4`。要实时写 MOV，只能
+   新开一条原生录制通道（类似 xiaomi15U-V），不能复用平台 muxer。
+2. **音视频目前是刻意解耦的**。视频走 MediaCodec/MediaRecorder，音频走独立
+   AAudio → WAV。音频失败、丢帧或漂移不会拖垮视频；视频失败时 WAV 仍在，
+   仍可抢救。实时 MOV 会把两路绑死在一个 muxer 里，失去这种容错。
+3. **现有 MP4 后处理与恢复能力是围绕 MP4 建的**：崩溃后 moov 重建
+   （`Mp4MoovRebuilder`）、Main10/HLG 信令补丁（`Mp4MdcvPatch`）、项目帧率
+   时间轴（`ProjectMp4Timing`）、运动 camm 与 AAC sidecar 追加
+   （`Mp4CammAppender`、`Mp4AudioAppender`），以及代理、传输、相册、
+   MediaStore 校验。改成 MOV 需要为这些能力再维护一套等价实现。
+4. **移植的 MOV muxer 目前是离线重封装器**。它在 `close()` 时写 `moov` 并
+   回填 `mdat` 大小；实时录制还缺 B 帧 `ctts`（当前 `stts` 假设 cts 单调）、
+   Annex-B 路径的 10-bit hvcC、录制中断后的 MOV 恢复，以及与暂停续录、
+   USB 直录、高速路线的统一。
+5. **产品取舍**。WAV 旁车 + 录后合并把复杂度和风险留在非关键路径：原视频与
+   WAV 始终保留，合并失败可重来，代价只是多一份视频体积。实时 MOV 省掉这次
+   拷贝，却把复杂度压进最关键的录制路径。
+
+### 9.3 若将来做实时 MOV
+
+需要作为独立录制通道立项，至少补齐：
+
+- `ctts` 与非单调 PTS 支持；
+- 从 `csd-*` 读取真实 profile/bit depth（10-bit、LOG/HLG）；
+- 录制中断恢复（扫描 `ftyp`/`mdat`、重建 `moov`）；
+- 与 `MediaRecorder` 高速路线、暂停续录、USB 直录的等价能力；
+- 与 MP4 同等的后处理、代理、传输和相册兼容；
+- Android 端 MOV `in24` 的播放兼容性验证（Media3/系统播放器并非都支持）。
+
+### 9.4 当前限制与验证状态
+
+- 只能合并 HEVC 视频；H.264 take 会拒绝并记录日志。
+- 已支持 WAV PCM 16/24bit；FLAC 旁车不参与合并。
+- 原 MP4 的 AAC 来自 24bit WAV 的 16bit 降位（四舍五入）；无损原声仍以
+  WAV 为准，相册“原声合成”才生成 `in24` MOV。
+- 若 WAV 采集或 AAC 追加失败，原视频保持无声、WAV 保留；自动生成 MOV 兜底，
+  手动“原声合成”仍可重试。
+- 主机侧已验证编译与单元测试；尚无真机验证 `MediaExtractor` 的 `csd-0`
+  形态、10-bit 源、B 帧时间轴，以及 Android 端播放与音画对齐。

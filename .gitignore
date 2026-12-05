@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+
+# 压缩包
+*.zip
+
+# Node / 前端构建
+node_modules/
+dist/
+.vite/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Android / Gradle 构建产物
+.gradle/
+**/build/
+local.properties
+.cxx/
+.externalNativeBuild/
+*.apk
+*.apk.idsig
+*.apk.sha256
+*.aab
+*.iml
+.idea/
+.kotlin/
+
+# 测试素材与采集数据（非代码）
+音频波形对比/音频s/
+Agent岗位分析/data/

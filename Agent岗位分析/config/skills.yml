@@ -1,0 +1,111 @@
+meta:
+  updated_at: '2026-11-28'
+  note: 长度不超过 ascii_boundary_max_len 的纯 ASCII 词使用词边界正则，避免 ES/Go/API 等短词误匹配
+
+matching:
+  ascii_boundary_max_len: 5
+  ascii_regex: '^[A-Za-z0-9 +#.]+$'
+
+groups:
+  框架与工具:
+    - LangChain
+    - LangGraph
+    - LlamaIndex
+    - Dify
+    - Coze
+    - AutoGen
+    - CrewAI
+    - Semantic Kernel
+    - Spring AI
+    - Vercel AI SDK
+  Agent 核心能力:
+    - Agent
+    - 智能体
+    - 工具调用
+    - Function Calling
+    - MCP
+    - 多智能体
+    - 记忆
+    - 上下文
+    - 编排
+    - Harness
+    - 规划
+    - 反思
+    - HITL
+    - A2A
+    - Guardrails
+  数据与检索:
+    - RAG
+    - 检索增强
+    - 向量数据库
+    - Embedding
+    - 重排
+    - 知识库
+    - 文档切分
+  工程能力:
+    - Python
+    - Java
+    - Go
+    - C++
+    - TypeScript
+    - JavaScript
+    - React
+    - Vue
+    - Node
+    - FastAPI
+    - Spring
+    - Docker
+    - K8s
+    - Kubernetes
+    - MySQL
+    - Redis
+    - Elasticsearch
+    - SQL
+    - PySpark
+    - 微服务
+    - 分布式
+    - 并发
+    - 异步
+    - 消息队列
+    - API
+  模型与服务:
+    - 大模型
+    - LLM
+    - Qwen
+    - DeepSeek
+    - GLM
+    - vLLM
+    - Ollama
+    - Transformer
+    - PyTorch
+    - SFT
+    - RLHF
+    - 微调
+    - 推理
+    - Token
+    - 模型网关
+    - 流式输出
+  质量与治理:
+    - 评测
+    - Eval
+    - Badcase
+    - Tracing
+    - 可观测
+    - Prompt
+    - 提示词
+    - 安全护栏
+    - 权限
+    - 数据合规
+  业务领域:
+    - 智能客服
+    - 企业知识库
+    - 编码助手
+    - AI Coding
+    - Copilot
+    - 数据分析 Agent
+    - 办公自动化
+    - 多模态
+    - 意图识别
+    - 金融
+    - 政务
+    - 医疗

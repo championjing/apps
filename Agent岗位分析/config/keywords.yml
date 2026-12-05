@@ -1,0 +1,140 @@
+meta:
+  updated_at: '2026-11-28'
+  note: 核心词用于标题命中与岗位判定；heat_only 词只作检索热度，不参与岗位判定
+
+search:
+  keywords:
+    - Agent
+    - 智能体
+    - AI应用
+    - 大模型应用
+    - AI应用开发
+    - LLM
+    - 大模型
+    - AI工程师
+  heat_only:
+    - 大模型
+    - AI工程师
+  max_pages: 5
+  page_size_tencent: 100
+  page_size_atsx: 100
+  request_interval_sec: 0.35
+
+core:
+  - {term: Agent, weight: 3}
+  - {term: 智能体, weight: 3}
+  - {term: AI应用开发, weight: 4}
+  - {term: AI应用, weight: 3}
+  - {term: 大模型应用, weight: 4}
+  - {term: AI 应用工程师, weight: 4}
+  - {term: Agent Engineer, weight: 4}
+  - {term: Agentic, weight: 3}
+  - {term: LLM, weight: 2}
+
+expansion:
+  - RAG
+  - LangChain
+  - LangGraph
+  - LlamaIndex
+  - Dify
+  - Coze
+  - Function Calling
+  - Tool Use
+  - MCP
+  - A2A
+  - 多智能体
+  - Prompt 工程
+  - 上下文工程
+  - Agent Harness
+  - 记忆系统
+  - 工作流编排
+  - 向量数据库
+  - Evals
+  - 可观测性
+  - Guardrails
+  - 推理优化
+  - AI Coding
+  - Copilot
+
+family_rules:
+  model_algo:
+    - 研究员
+    - 研究工程师
+    - Research
+    - Intern
+    - 实习
+    - 算法专家
+    - 算法
+    - 预训练
+    - 模型训练
+    - 微调训练
+    - 深度学习
+    - 数据标注
+  ai_product:
+    - 产品经理
+    - 产品专家
+    - 产品运营
+    - 增长产品
+    - 策略产品
+    - 产品策划
+    - 商业化产品
+    - 产品负责人
+  ai_platform:
+    - Infra
+    - SRE
+    - 安全
+    - 沙箱
+    - 可观测
+    - 评测
+    - 平台
+    - 基础设施
+    - 网关
+    - 推理服务
+    - 存储
+  agent_app:
+    - Agent
+    - 智能体
+    - 工具调用
+    - 多智能体
+    - Harness
+    - MCP
+    - 编排
+  llm_app:
+    - 大模型应用
+    - RAG
+    - Prompt
+    - 提示词
+    - 知识库
+    - 向量库
+
+domestic_countries:
+  - 中国
+domestic_cities:
+  - 北京
+  - 上海
+  - 深圳
+  - 广州
+  - 杭州
+  - 成都
+  - 武汉
+  - 南京
+  - 苏州
+  - 西安
+  - 重庆
+  - 天津
+  - 长沙
+  - 厦门
+  - 合肥
+  - 郑州
+  - 青岛
+  - 大连
+  - 福州
+  - 济南
+  - 无锡
+  - 宁波
+  - 珠海
+  - 东莞
+  - 佛山
+  - 中国香港
+  - 中国澳门
+  - 中国台湾

@@ -1,0 +1,35 @@
+.gradle/
+__pycache__/
+**/build/
+local.properties
+.cxx/
+.externalNativeBuild/
+*.apk
+# APK v4 signatures/checksums travel with their (ignored) APKs. The 0.3.0-0.3.3 ones
+# committed earlier stay tracked until the maintainer decides to remove them.
+*.apk.idsig
+*.apk.sha256
+*.aab
+.idea/
+*.iml
+.DS_Store
+.kotlin/
+.playwright-mcp/
+local-evidence/
+evidence/
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+*.der
+*.hprof
+.env
+.env.*
+signing/
+
+# Play store generated graphics (scripts are committed)
+store/play/images/
+store/play/raw/*
+!store/play/raw/MEDIA_LICENSES.md
+.vercel

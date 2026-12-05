@@ -1,0 +1,60 @@
+OpenCineCam es una cámara de cine manual de código abierto para Android. Te da el control del hardware Camera2 de tu teléfono, con las herramientas de monitoreo y los metadatos de archivo que esperan los cineastas. Sin cuenta, sin anuncios, sin analíticas.
+
+LICENCIAS INSTITUCIONALES
+Organismos públicos, centros de estudiantes y grupos científicos: consultas en GitHub Discussions, Issues o support@librestatic.com.
+
+VERSIÓN 1.0
+Esta es la versión 1.0 de OpenCineCam. Algunos modos son experimentales y permanecen ocultos si tu teléfono no cumple los requisitos, y los resultados varían de un teléfono a otro. Tus comentarios son bienvenidos y definen lo que viene: abre una incidencia en la página del proyecto en GitHub.
+
+CONTROL MANUAL
+• ISO, tiempo u ángulo de obturación, balance de blancos en Kelvin con matiz, foco manual y zoom
+• Valores solicitados e informados lado a lado, para ver lo que la cámara realmente aplicó
+• Bloqueo de exposición y de balance de blancos, linterna, sugerencias de obturación a 50/60 Hz contra el parpadeo
+• Opciones de estabilización, ruido y nitidez de bordes cuando el teléfono las ofrece
+• FPS LOCK (bloqueo de cadencia): mantiene la cadencia con poca luz fijando el obturador en 1/fps
+• Bloqueo de lente: quédate en una sola lente con zoom digital, en teléfonos con varias lentes
+• Calibración de lentes: iguala color, exposición y encuadre entre lentes en la vista previa y el video
+
+MODOS DE CAPTURA
+• Foto, ráfaga, bracketing, light painting, video, cámara lenta y time-lapse
+• La foto RAW (DNG), el video LOG y el video HLG son modos experimentales restringidos, disponibles solo en teléfonos que los califican
+• Desanamorfosis para lentes adaptadores
+• Temporizador y botones asignables, incluidas las teclas de volumen
+
+MONITOREO
+• Zebra, focus peaking, falso color, histograma, forma de onda y vectorscopio
+• Cuadrícula y nivel de horizonte
+• LUT de monitoreo (.cube) y asistente de vista LOG para previsualizar el look mientras el archivo queda plano
+• El monitoreo nunca se graba en el archivo
+
+VIDEO Y AUDIO
+• Codificación de video AVC o HEVC por hardware
+• Audio AAC dentro del MP4, o archivos WAV o FLAC sin pérdida por separado
+• Medidores de audio en vivo, control de ganancia y escucha con auriculares
+• Pausa y reanudación dentro de una misma toma
+• Micrófono USB y otras entradas de audio externas
+
+FLUJO DE PRODUCCIÓN
+• Timecode SMPTE guardado en un archivo JSON auxiliar
+• Claqueta de producción: proyecto, cámara, escena, rollo, lente y toma
+• Ajustes preestablecidos portátiles que puedes guardar, importar y exportar
+• Geoetiquetado opcional, desactivado por defecto
+
+MEDIOS Y TRANSFERENCIA
+• Galería integrada con reproducción, renombrado, compartir y eliminar
+• Proxies de edición generados en el dispositivo cuando los pides
+• Subida opcional de tomas a tu propio servidor WebDAV por HTTPS, iniciada por ti o automática para las tomas nuevas (desactivada por defecto, solo por Wi-Fi salvo que permitas datos móviles)
+
+PENSADA PARA PLEGABLES
+• Diseños que se adaptan a teléfonos, tablets y plegables, incluida la bisagra
+• Modos de pantalla exterior para el sujeto: estado, teleprompter, vista previa, luz de relleno, revisión de tomas, preguntas de entrevista y claqueta digital, con pantalla dividida opcional con la cámara
+• Autograbación con la cámara trasera, controlada desde la pantalla exterior
+
+LO QUE PUEDE HACER TU TELÉFONO
+Las capacidades dependen de lo que exponga la implementación de Camera2 de tu teléfono. OpenCineCam muestra lo que el hardware realmente informa, y las opciones que tu teléfono no puede hacer aparecen como no disponibles en lugar de simularse.
+
+PRIVACIDAD
+• Tu material se queda en tu dispositivo
+• La cámara y el micrófono se usan solo para capturar; la ubicación, solo si activas el geoetiquetado
+• El único uso de red es la subida WebDAV opcional que configures
+• Licencia Apache-2.0

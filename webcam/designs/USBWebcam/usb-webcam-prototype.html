@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USB Webcam · 推流设置原型</title>
+<style>
+:root {
+  --bg: #FAFAF8;
+  --surface: #FFFFFF;
+  --preview-bg: #EFEDE7;
+  --ink: #1C1C1A;
+  --ink-2: #6B6A65;
+  --ink-3: #A3A19A;
+  --line: #E6E4DE;
+  --line-strong: #CFCBC1;
+  --accent: #1D9E75;
+  --accent-soft: #E8F4EF;
+  --chip: rgba(255, 255, 255, 0.94);
+  --code-bg: #F4F3EF;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+html[data-theme="dark"] {
+  --bg: #141615;
+  --surface: #1C1F1D;
+  --preview-bg: #232725;
+  --ink: #F2F3F0;
+  --ink-2: #A6ABA5;
+  --ink-3: #6E746E;
+  --line: #333936;
+  --line-strong: #454B47;
+  --accent: #5DCAA5;
+  --accent-soft: #1E3A31;
+  --chip: rgba(28, 31, 29, 0.94);
+  --code-bg: #161A18;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+button { font-family: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.topbar {
+  flex: none;
+  height: 64px;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.brand-name { font-size: 14px; font-weight: 500; letter-spacing: 0.01em; }
+.brand-sep { color: var(--ink-3); font-size: 13px; }
+.brand-sub { color: var(--ink-2); font-size: 13px; }
+.topbar-right { display: flex; align-items: center; gap: 14px; }
+.tag { font-size: 11px; color: var(--ink-3); letter-spacing: 0.04em; }
+.dev-switch {
+  display: flex; gap: 2px; padding: 2px;
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.dev-btn {
+  width: 30px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; color: var(--ink-3);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.dev-btn:hover { color: var(--ink); }
+.dev-btn.is-active { background: var(--accent-soft); color: var(--accent); }
+.dev-btn svg { width: 15px; height: 15px; }
+.theme-btn {
+  width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 50%;
+}
+.theme-btn:hover { border-color: var(--ink-3); }
+.theme-icon {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid var(--ink-2);
+  position: relative; overflow: hidden;
+}
+.theme-icon::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 50%;
+  background: var(--ink-2);
+}
+
+.stage {
+  flex: 1; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; padding: 24px 40px;
+}
+.device {
+  flex: none;
+  width: 920px; height: 428px;
+  border: 1px solid var(--line-strong);
+  border-radius: 28px;
+  background: var(--surface);
+  padding: 5px;
+  transform-origin: center center;
+  transition: width 0.35s ease, height 0.35s ease, transform 0.35s ease,
+              background 0.3s ease, border-color 0.3s ease;
+}
+.device.is-portrait { width: 360px; height: 740px; }
+.screen {
+  position: relative;
+  width: 100%; height: 100%;
+  border-radius: 23px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.statusbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  font-size: 10px; color: var(--ink-2);
+  z-index: 5;
+  pointer-events: none;
+}
+.statusbar-right { display: flex; align-items: center; gap: 6px; }
+.bat { width: 16px; height: 8px; border: 1px solid var(--ink-3); border-radius: 2px; position: relative; }
+.bat::after { content: ""; position: absolute; left: 1px; top: 1px; bottom: 1px; width: 10px; background: var(--ink-3); }
+.signal { display: flex; align-items: flex-end; gap: 2px; height: 8px; }
+.signal i { width: 2px; background: var(--ink-3); display: block; }
+.signal i:nth-child(1) { height: 3px; }
+.signal i:nth-child(2) { height: 5px; }
+.signal i:nth-child(3) { height: 7px; }
+.signal i:nth-child(4) { height: 8px; }
+
+.page {
+  position: absolute; top: 24px; left: 0; right: 0; bottom: 0;
+  transition: opacity 0.32s ease, transform 0.32s ease, visibility 0.32s ease;
+}
+.page-setup { opacity: 0; visibility: hidden; transform: scale(1.012); }
+.page-setup.is-active { opacity: 1; visibility: visible; transform: none; }
+.page-live { opacity: 0; visibility: hidden; transform: scale(0.99); }
+.page-live.is-active { opacity: 1; visibility: visible; transform: none; }
+
+.page-setup { display: grid; grid-template-columns: 1.32fr 1fr; }
+
+.preview-pane { position: relative; overflow: hidden; background: var(--preview-bg); }
+.scene { position: absolute; top: 0; bottom: 0; left: 0; right: 0; background: var(--preview-bg); }
+.desk { position: absolute; left: 0; right: 0; top: 70%; height: 1px; background: var(--line-strong); }
+.monitor {
+  position: absolute; left: 19%; top: 24%; width: 48%; height: 43%;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+}
+.monitor-line { width: 62%; height: 1px; background: var(--line); }
+.stand { position: absolute; left: 42%; top: 67%; width: 2px; height: 4%; background: var(--line-strong); }
+.orb { position: absolute; right: 11%; top: 15%; width: 54px; height: 54px; border: 1px solid var(--line-strong); border-radius: 50%; }
+.output-frame {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  height: 74%; width: auto; aspect-ratio: 16 / 9;
+  border: 1px solid var(--accent); opacity: 0.5; border-radius: 2px;
+  transition: aspect-ratio 0.35s ease, opacity 0.3s ease;
+}
+.output-frame.portrait { aspect-ratio: 9 / 16; }
+.device.is-portrait .output-frame { width: 82%; height: auto; }
+.device.is-portrait .output-frame.portrait { width: auto; height: 74%; }
+.preview-meta {
+  position: absolute; left: 20px; bottom: 16px;
+  font-size: 11px; color: var(--ink-2); letter-spacing: 0.02em;
+}
+.ratio-tag {
+  position: absolute; right: 20px; bottom: 16px;
+  font-size: 11px; color: var(--accent); letter-spacing: 0.04em;
+}
+
+.setup-pane {
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  padding: 14px 22px 12px;
+  display: flex; flex-direction: column; gap: 9px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.setup-pane::-webkit-scrollbar { display: none; }
+.pane-head { display: flex; flex-direction: column; gap: 3px; }
+.pane-title { font-size: 16px; font-weight: 500; letter-spacing: 0.01em; }
+.pane-sub { font-size: 11px; color: var(--ink-3); }
+
+.field { display: flex; flex-direction: column; gap: 7px; }
+.field-head { display: flex; align-items: baseline; justify-content: space-between; }
+.field-label { font-size: 11px; color: var(--ink-2); letter-spacing: 0.06em; }
+.field-value { font-size: 11px; color: var(--accent); letter-spacing: 0.02em; }
+
+.segmented {
+  display: flex; gap: 4px; padding: 3px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+}
+.seg {
+  flex: 1; height: 30px; border-radius: 6px;
+  font-size: 12px; color: var(--ink-3);
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+.seg:hover { color: var(--ink); }
+.seg.is-active {
+  background: var(--surface); color: var(--accent);
+  box-shadow: 0 0 0 1px var(--line);
+  font-weight: 500;
+}
+
+.choice-row { display: flex; gap: 8px; }
+.choice {
+  flex: 1; min-width: 0;
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 9px 7px;
+  border: 1px solid var(--line); border-radius: 8px;
+  text-align: left; position: relative;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.choice:hover { border-color: var(--line-strong); }
+.choice.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.choice.is-active::after {
+  content: ""; position: absolute; top: 8px; right: 8px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+}
+.choice svg { flex: none; width: 17px; height: 17px; color: var(--ink-2); margin-top: 1px; }
+.choice.is-active svg { color: var(--accent); }
+.choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.choice-title { font-size: 12px; font-weight: 500; }
+.choice.is-active .choice-title { color: var(--accent); }
+.choice-sub { font-size: 10px; color: var(--ink-3); white-space: nowrap; }
+
+.orient-row { display: flex; gap: 8px; }
+.orient {
+  flex: 1; height: 44px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 8px;
+  font-size: 12px; color: var(--ink-2);
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.orient svg { width: 15px; height: 15px; }
+.orient:hover { border-color: var(--line-strong); }
+.orient.is-active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.pane-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+
+/* 推流地址卡片 */
+.addr-card {
+  padding: 9px 11px 10px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg);
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+.addr-card.is-updated { border-color: var(--accent); background: var(--accent-soft); }
+.addr-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 6px;
+}
+.addr-label { font-size: 10px; color: var(--ink-2); letter-spacing: 0.06em; white-space: nowrap; }
+.link-btn {
+  font-size: 10px; color: var(--accent); white-space: nowrap;
+  padding: 0; text-decoration: none;
+}
+.link-btn:hover { text-decoration: underline; }
+.addr-row { display: flex; align-items: center; gap: 8px; }
+.addr-value {
+  flex: 1; min-width: 0;
+  font-family: var(--mono); font-size: 10px; line-height: 1.5;
+  color: var(--ink); word-break: break-all;
+}
+.copy-btn {
+  flex: none;
+  height: 22px; padding: 0 9px;
+  border: 1px solid var(--line-strong); border-radius: 5px;
+  font-size: 10px; color: var(--ink-2);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.primary {
+  width: 100%; height: 40px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--accent); color: #FFFFFF;
+  border-radius: 8px; font-size: 13px; font-weight: 500; letter-spacing: 0.04em;
+  transition: opacity 0.2s ease;
+}
+.primary:hover { opacity: 0.88; }
+.primary svg { width: 15px; height: 15px; }
+.foot-hint { font-size: 10px; color: var(--ink-3); text-align: center; line-height: 1.6; }
+
+.page-live { background: var(--preview-bg); }
+.live-scene { position: absolute; inset: 0; }
+.hud {
+  position: absolute; top: 18px; left: 18px;
+  display: flex; align-items: stretch; gap: 18px;
+  padding: 12px 16px;
+  background: var(--chip); border: 1px solid var(--line); border-radius: 8px;
+}
+.hud-item { display: flex; flex-direction: column; gap: 3px; }
+.hud-value { font-size: 17px; font-weight: 500; letter-spacing: 0.01em; }
+.hud-key { font-size: 10px; color: var(--ink-3); letter-spacing: 0.08em; }
+.hud-sep { width: 1px; background: var(--line); }
+.live-dot {
+  position: absolute; top: 24px; right: 22px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+}
+.end-btn {
+  position: absolute; right: 18px; bottom: 18px;
+  height: 36px; padding: 0 16px;
+  display: flex; align-items: center;
+  background: var(--chip); border: 1px solid var(--line); border-radius: 8px;
+  font-size: 11px; color: var(--ink);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.end-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* 电脑端操作弹窗 */
+.modal {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: rgba(18, 20, 18, 0.42);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+.modal.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+.modal-card {
+  width: min(660px, 94%); max-height: 88%;
+  display: flex; flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+  transform: translateY(8px);
+  transition: transform 0.25s ease;
+  overflow: hidden;
+}
+.modal.is-open .modal-card { transform: none; }
+.modal-head {
+  flex: none;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.modal-head-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.modal-title { font-size: 15px; font-weight: 500; }
+.modal-badge { font-size: 10px; color: var(--accent); letter-spacing: 0.04em; }
+.modal-url {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-2);
+  word-break: break-all;
+}
+.modal-close {
+  flex: none; width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 50%;
+  font-size: 15px; color: var(--ink-2); line-height: 1;
+}
+.modal-close:hover { border-color: var(--accent); color: var(--accent); }
+.modal-body {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  padding: 14px 18px;
+  scrollbar-width: thin;
+}
+.step {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--line); border-radius: 8px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.step-top { display: flex; align-items: baseline; gap: 7px; }
+.step-no { font-family: var(--mono); font-size: 10px; color: var(--accent); }
+.step-title { font-size: 11px; font-weight: 500; }
+.step-desc { font-size: 10px; color: var(--ink-2); line-height: 1.55; }
+.code-wrap { position: relative; margin-top: 2px; }
+.code {
+  display: block;
+  padding: 8px 62px 8px 9px;
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px;
+  font-family: var(--mono); font-size: 9.5px; line-height: 1.6;
+  color: var(--ink); white-space: pre-wrap; word-break: break-all;
+}
+.code-copy {
+  position: absolute; top: 6px; right: 6px;
+  height: 20px; padding: 0 7px;
+  border: 1px solid var(--line-strong); border-radius: 4px;
+  background: var(--surface);
+  font-size: 9px; color: var(--ink-2);
+}
+.code-copy:hover { border-color: var(--accent); color: var(--accent); }
+.modal-foot {
+  flex: none;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 10px; color: var(--ink-3); line-height: 1.6;
+}
+
+/* 竖屏设备：一级页上下堆叠，设置区可滚动，弹窗单列 */
+.device.is-portrait .page-setup {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 0.92fr) minmax(0, 1.08fr);
+}
+.device.is-portrait .setup-pane {
+  border-left: 0;
+  border-top: 1px solid var(--line);
+  padding: 14px 18px 16px;
+  gap: 10px;
+}
+.device.is-portrait .choice-sub { font-size: 9px; white-space: normal; }
+.device.is-portrait .pane-title { font-size: 15px; }
+.device.is-portrait .hud { top: 16px; left: 14px; gap: 12px; padding: 10px 12px; }
+.device.is-portrait .hud-value { font-size: 15px; }
+.device.is-portrait .preview-meta,
+.device.is-portrait .ratio-tag { bottom: 12px; font-size: 10px; }
+.device.is-portrait .preview-meta { left: 14px; }
+.device.is-portrait .ratio-tag { right: 14px; }
+.device.is-portrait .modal { padding: 12px; }
+.device.is-portrait .modal-card { width: 100%; max-height: 86%; }
+.device.is-portrait .modal-body { grid-template-columns: 1fr; padding: 12px 14px; }
+.device.is-portrait .modal-head { padding: 14px 14px 11px; }
+.device.is-portrait .modal-foot { padding: 9px 14px 12px; }
+
+.hint {
+  flex: none; height: 56px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 11px; color: var(--ink-3); letter-spacing: 0.02em;
+}
+.hint span { color: var(--ink-2); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">USB Webcam</span>
+    <span class="brand-sep">/</span>
+    <span class="brand-sub">推流设置原型</span>
+  </div>
+  <div class="topbar-right">
+    <span class="tag" id="themeLabel">浅色极简 · v3</span>
+    <div class="dev-switch" role="group" aria-label="设备方向">
+      <button class="dev-btn is-active" data-dev="landscape" title="横屏设备" aria-label="切换到横屏设备">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="1.5"></rect></svg>
+      </button>
+      <button class="dev-btn" data-dev="portrait" title="竖屏设备" aria-label="切换到竖屏设备">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="1.5"></rect></svg>
+      </button>
+    </div>
+    <button class="theme-btn" id="themeBtn" aria-label="切换深色主题"><span class="theme-icon"></span></button>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <div class="device" id="device">
+    <div class="screen">
+      <div class="statusbar">
+        <span>9:41</span>
+        <div class="statusbar-right">
+          <span class="signal"><i></i><i></i><i></i><i></i></span>
+          <span class="bat"></span>
+        </div>
+      </div>
+
+      <section class="page page-setup is-active" id="pageSetup">
+        <div class="preview-pane">
+          <div class="scene">
+            <div class="desk"></div>
+            <div class="monitor"><span class="monitor-line"></span></div>
+            <div class="stand"></div>
+            <div class="orb"></div>
+          </div>
+          <div class="output-frame" id="outputFrame"></div>
+          <span class="preview-meta">预览 · 后置主摄</span>
+          <span class="ratio-tag" id="ratioTag">输出 16:9</span>
+        </div>
+
+        <div class="setup-pane">
+          <div class="pane-head">
+            <span class="pane-title">推流设置</span>
+            <span class="pane-sub">小米 15 Ultra · 后置主摄</span>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <span class="field-label">分辨率</span>
+              <span class="field-value" id="resValue">1920 × 1080</span>
+            </div>
+            <div class="segmented" role="group" aria-label="分辨率">
+              <button class="seg" data-res="4K">4K</button>
+              <button class="seg is-active" data-res="1080P">1080P</button>
+              <button class="seg" data-res="720P">720P</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">推流方式</span>
+            <div class="choice-row" role="group" aria-label="推流方式">
+              <button class="choice is-active" data-mode="USB">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="6" rx="1"></rect><path d="M12 9v9"></path><path d="M9 21h6"></path></svg>
+                <span class="choice-text"><span class="choice-title">USB</span><span class="choice-sub">低延迟 · 需数据线</span></span>
+              </button>
+              <button class="choice" data-mode="Wi-Fi">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8.5a14 14 0 0 1 19 0"></path><path d="M6 12a9 9 0 0 1 12 0"></path><path d="M9.5 15.5a4 4 0 0 1 5 0"></path><circle cx="12" cy="19" r="1"></circle></svg>
+                <span class="choice-text"><span class="choice-title">Wi-Fi</span><span class="choice-sub">免线缆 · 同一网络</span></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <span class="field-label">画面方向</span>
+              <span class="field-value" id="orientValue">横屏</span>
+            </div>
+            <div class="orient-row" role="group" aria-label="画面方向">
+              <button class="orient is-active" data-orient="landscape">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="1.5"></rect></svg>
+                <span>横屏</span>
+              </button>
+              <button class="orient" data-orient="portrait">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="1.5"></rect></svg>
+                <span>竖屏</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pane-foot">
+            <div class="addr-card" id="addrCard">
+              <div class="addr-top">
+                <span class="addr-label">推流地址 · 随设置生成</span>
+                <button class="link-btn" id="helpBtn">电脑端怎么操作 →</button>
+              </div>
+              <div class="addr-row">
+                <code class="addr-value" id="addrValue">http://127.0.0.1:18080/live.h264</code>
+                <button class="copy-btn" id="addrCopy">复制</button>
+              </div>
+            </div>
+            <button class="primary" id="startBtn">
+              <span>开始推流</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"></path><path d="M13 6l6 6-6 6"></path></svg>
+            </button>
+            <span class="foot-hint">开始后 Mac 端选择 OBS Virtual Camera</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="page page-live" id="pageLive">
+        <div class="live-scene">
+          <div class="desk"></div>
+          <div class="monitor"><span class="monitor-line"></span></div>
+          <div class="stand"></div>
+          <div class="orb"></div>
+        </div>
+        <div class="hud">
+          <div class="hud-item">
+            <span class="hud-value" id="liveRes">1920 × 1080</span>
+            <span class="hud-key">分辨率</span>
+          </div>
+          <div class="hud-sep"></div>
+          <div class="hud-item">
+            <span class="hud-value" id="liveMode">USB</span>
+            <span class="hud-key">推流方式</span>
+          </div>
+        </div>
+        <span class="live-dot"></span>
+        <button class="end-btn" id="endBtn">结束推流</button>
+      </section>
+
+      <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="电脑端操作说明">
+        <div class="modal-card">
+          <div class="modal-head">
+            <div class="modal-head-text">
+              <span class="modal-title">电脑端怎么操作</span>
+              <span class="modal-badge" id="modalBadge">USB · 本机回环</span>
+              <span class="modal-url" id="modalUrl">http://127.0.0.1:18080/live.h264</span>
+            </div>
+            <button class="modal-close" id="modalClose" aria-label="关闭">×</button>
+          </div>
+          <div class="modal-body" id="modalBody"></div>
+          <div class="modal-foot">
+            只传画面，声音用 Mac 上的麦克风 · OBS 需保持运行 · 已打开的视频应用要退出重开
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="hint">
+  点选设置项 <span>→</span> 推流地址自动更新 <span>→</span> 点「电脑端怎么操作」看步骤
+  <span>·</span> 顶栏切换设备方向 / 深色预览
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var stage = document.getElementById('stage');
+  var device = document.getElementById('device');
+  var state = { res: '1080P', mode: 'USB', orient: 'landscape' };
+  var deviceOrient = 'landscape';
+  var resLandscape = { '4K': '3840 × 2160', '1080P': '1920 × 1080', '720P': '1280 × 720' };
+  var resPortrait  = { '4K': '2160 × 3840', '1080P': '1080 × 1920', '720P': '720 × 1280' };
+
+  var STREAM = {
+    'USB':   { url: 'http://127.0.0.1:18080/live.h264', badge: 'USB · 本机回环', ip: '' },
+    'Wi-Fi': { url: 'http://192.168.1.23:8080/live.h264', badge: 'Wi-Fi · 同一网络 · 手机 IP 192.168.1.23', ip: '192.168.1.23' }
+  };
+
+  var GUIDE = {
+    'USB': [
+      { t: '建立 USB 转发', d: 'Mac 上执行一次；重新插线后要重跑。也可以直接跑一键脚本，它会一并建转发并启动 OBS。',
+        c: 'adb forward tcp:18080 tcp:8080\n# 或\n./start-usb-webcam.sh' },
+      { t: '填写媒体源地址', d: 'OBS → 来源 + → 媒体源 → 取消「本地文件」，输入格式填 h264，地址填下面这行。',
+        c: 'http://127.0.0.1:18080/live.h264\ninput_format: h264' },
+      { t: '启动虚拟摄像头', d: 'OBS 工具栏点「启动虚拟摄像头」。相机扩展需已在系统设置里批准一次。',
+        c: '系统设置 → 通用 → 登录项与扩展\n→ 相机扩展 → OBS Virtual Camera' },
+      { t: '选择摄像头', d: 'FaceTime / 腾讯会议 / Zoom 里选它；已经打开的应用要退出重开才会刷新设备列表。',
+        c: 'OBS Virtual Camera' }
+    ],
+    'Wi-Fi': [
+      { t: '确认同一网络', d: '手机和 Mac 连同一个 Wi-Fi；手机 IP 以 App 状态栏显示为准，下面用示例 IP。不需要 adb、不需要数据线。',
+        c: '手机 IP：192.168.1.23\n端口：8080' },
+      { t: '填写媒体源地址', d: 'OBS → 来源 + → 媒体源 → 取消「本地文件」，输入格式填 h264，地址填下面这行。',
+        c: 'http://192.168.1.23:8080/live.h264\ninput_format: h264' },
+      { t: '启动虚拟摄像头', d: 'OBS 工具栏点「启动虚拟摄像头」。相机扩展需已在系统设置里批准一次。',
+        c: '系统设置 → 通用 → 登录项与扩展\n→ 相机扩展 → OBS Virtual Camera' },
+      { t: '选择摄像头', d: 'FaceTime / 腾讯会议 / Zoom 里选它；已经打开的应用要退出重开才会刷新设备列表。',
+        c: 'OBS Virtual Camera' }
+    ]
+  };
+
+  function fit() {
+    var r = stage.getBoundingClientRect();
+    var w = deviceOrient === 'portrait' ? 360 : 920;
+    var h = deviceOrient === 'portrait' ? 740 : 428;
+    var s = Math.min(1, (r.width - 80) / w, (r.height - 40) / h);
+    if (!isFinite(s) || s <= 0) { s = 1; }
+    device.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  fit();
+
+  function flashAddr() {
+    var c = document.getElementById('addrCard');
+    c.classList.add('is-updated');
+    clearTimeout(flashAddr.timer);
+    flashAddr.timer = setTimeout(function () { c.classList.remove('is-updated'); }, 650);
+  }
+
+  function renderAddr() {
+    document.getElementById('addrValue').textContent = STREAM[state.mode].url;
+  }
+
+  function syncRatio() {
+    var p = state.orient === 'portrait';
+    document.getElementById('outputFrame').className = 'output-frame ' + (p ? 'portrait' : 'landscape');
+    document.getElementById('ratioTag').textContent = '输出 ' + (p ? '9:16' : '16:9');
+    document.getElementById('orientValue').textContent = p ? '竖屏' : '横屏';
+  }
+
+  function syncRes() {
+    document.getElementById('resValue').textContent = resLandscape[state.res];
+  }
+
+  function afterSetting() {
+    renderAddr();
+    flashAddr();
+  }
+
+  function pickOne(selector, attr, key, after) {
+    var items = document.querySelectorAll(selector);
+    Array.prototype.forEach.call(items, function (b) {
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(items, function (x) { x.classList.remove('is-active'); });
+        b.classList.add('is-active');
+        state[key] = b.getAttribute(attr);
+        if (after) { after(); }
+      });
+    });
+  }
+
+  pickOne('.seg', 'data-res', 'res', function () { syncRes(); afterSetting(); });
+  pickOne('.choice', 'data-mode', 'mode', afterSetting);
+  pickOne('.orient', 'data-orient', 'orient', function () { syncRatio(); afterSetting(); });
+
+  var devBtns = document.querySelectorAll('.dev-btn');
+  Array.prototype.forEach.call(devBtns, function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(devBtns, function (x) { x.classList.remove('is-active'); });
+      b.classList.add('is-active');
+      deviceOrient = b.getAttribute('data-dev');
+      device.classList.toggle('is-portrait', deviceOrient === 'portrait');
+      fit();
+    });
+  });
+
+  /* 复制 */
+  function fallbackCopy(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+  function copyText(text, btn) {
+    var done = function () {
+      var old = btn.getAttribute('data-label') || btn.textContent;
+      btn.textContent = '已复制';
+      setTimeout(function () { btn.textContent = old; }, 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else { fallbackCopy(text, done); }
+  }
+  document.getElementById('addrCopy').addEventListener('click', function () {
+    copyText(document.getElementById('addrValue').textContent, this);
+  });
+
+  /* 电脑端操作弹窗 */
+  var modal = document.getElementById('modal');
+  var modalBody = document.getElementById('modalBody');
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function renderGuide() {
+    var s = STREAM[state.mode];
+    document.getElementById('modalBadge').textContent = s.badge;
+    document.getElementById('modalUrl').textContent = s.url;
+    var html = '';
+    Array.prototype.forEach.call(GUIDE[state.mode], function (g, i) {
+      html += '<div class="step">'
+        + '<div class="step-top"><span class="step-no">0' + (i + 1) + '</span>'
+        + '<span class="step-title">' + esc(g.t) + '</span></div>'
+        + '<span class="step-desc">' + esc(g.d) + '</span>'
+        + '<div class="code-wrap"><code class="code">' + esc(g.c) + '</code>'
+        + '<button class="code-copy" data-label="复制">复制</button></div>'
+        + '</div>';
+    });
+    modalBody.innerHTML = html;
+    modalBody.scrollTop = 0;
+  }
+  function openModal() { renderGuide(); modal.classList.add('is-open'); }
+  function closeModal() { modal.classList.remove('is-open'); }
+
+  document.getElementById('helpBtn').addEventListener('click', openModal);
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal) { closeModal(); }
+    var b = e.target.closest ? e.target.closest('.code-copy') : null;
+    if (b) {
+      var wrap = b.parentNode;
+      var code = wrap.querySelector('.code');
+      if (code) { copyText(code.textContent, b); }
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.classList.contains('is-open')) { closeModal(); }
+  });
+
+  document.getElementById('startBtn').addEventListener('click', function () {
+    var table = state.orient === 'portrait' ? resPortrait : resLandscape;
+    document.getElementById('liveRes').textContent = table[state.res];
+    document.getElementById('liveMode').textContent = state.mode;
+    document.getElementById('pageSetup').classList.remove('is-active');
+    document.getElementById('pageLive').classList.add('is-active');
+  });
+
+  document.getElementById('endBtn').addEventListener('click', function () {
+    document.getElementById('pageLive').classList.remove('is-active');
+    document.getElementById('pageSetup').classList.add('is-active');
+  });
+
+  var dark = false;
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    dark = !dark;
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.getElementById('themeLabel').textContent = dark ? '深色克制 · v3' : '浅色极简 · v3';
+  });
+
+  syncRes();
+  syncRatio();
+  renderAddr();
+})();
+</script>
+</body>
+</html>

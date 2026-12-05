@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">冠军录像机</string>
+    <string name="notification_channel_name">冠军录像机</string>
+    <string name="recording_title">冠军录像机 · 正在录像</string>
+</resources>

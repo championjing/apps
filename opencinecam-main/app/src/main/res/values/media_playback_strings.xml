@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="media_playback_close">Close review</string>
+    <string name="media_playback_member">File %1$d of %2$d: %3$s</string>
+    <string name="media_playback_previous_member">Previous file</string>
+    <string name="media_playback_next_member">Next file</string>
+    <string name="media_playback_previous_take">Previous take</string>
+    <string name="media_playback_next_take">Next take</string>
+    <string name="media_playback_loading">Reading media…</string>
+    <string name="media_playback_starting">Starting playback…</string>
+    <string name="media_playback_page_error">Could not read the next page. Try Next take again.</string>
+    <string name="media_playback_paused">Paused</string>
+    <string name="media_playback_playing">Playing · player time is approximate</string>
+    <string name="media_playback_ended">End of media</string>
+    <string name="media_playback_error">Media read failed; no approximate frame substituted.</string>
+    <string name="media_playback_closed">Reader closed</string>
+    <string name="media_playback_exact">Frame %1$d of %2$d is shown exactly as stored in the file, at %3$s s.</string>
+    <string name="media_playback_estimated">Player position: %1$d ms</string>
+    <string name="media_playback_pause">Pause</string>
+    <string name="media_playback_play">Play</string>
+    <string name="media_playback_start">Go to start</string>
+    <string name="media_playback_end">Go to end</string>
+    <string name="media_playback_previous_frame">Previous frame</string>
+    <string name="media_playback_next_frame">Next frame</string>
+    <string name="media_playback_seek_label">Seek position (pauses playback)</string>
+    <string name="media_playback_color_interpreted">Color interpreted from track tags, not verified. Exact PTS is unchanged. Continuous playback uses the player’s own color interpretation. This choice resets when you leave this member.</string>
+    <string name="media_playback_color_tags">Track interpretation: standard %1$d, range %2$d. Decoder reported: standard %3$d, range %4$d.</string>
+    <string name="media_playback_color_strict">Return to strict color reading</string>
+    <string name="media_playback_hdr_preview">10-bit decoded %1$s samples · precise paused frames use an SDR tone-mapped preview (203-nit reference; HLG 1000-nit display). Continuous playback uses the system color pipeline. This does not verify native HDR display fidelity; originals stay unchanged.</string>
+    <string name="media_playback_dng_preview">DNG — platform-decoded preview (%1$d × %2$d px). The original RAW file is unchanged.</string>
+</resources>

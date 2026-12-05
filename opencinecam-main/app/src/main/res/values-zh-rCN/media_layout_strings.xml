@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_merge_audio_action">原声合成</string>
+    <string name="media_merge_audio_title">原声合成</string>
+    <string name="media_merge_audio_running">正在把视频与 WAV 原始音频合成为无损 MOV…</string>
+    <string name="media_merge_audio_done">已保存 %1$s。</string>
+    <string name="media_merge_audio_failed">无法合成：需要 HEVC 视频和 16 或 24 位 PCM WAV 音频。</string>
+</resources>

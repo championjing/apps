@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scope_reduce">Riduci scope</string>
+    <string name="scope_enlarge">Ingrandisci scope</string>
+    <string name="scope_suspended">In pausa</string>
+    <string name="scope_domain_isp">SDR stim.</string>
+    <string name="scope_domain_sdr">SDR</string>
+    <string name="scope_domain_log">OC-Log2</string>
+    <string name="scope_domain_waiting">Nessun segnale</string>
+    <string name="scope_black">Nero</string>
+    <string name="scope_shadow">Ombre</string>
+    <string name="scope_mid">Mezzitoni</string>
+    <string name="scope_highlight">Luci</string>
+    <string name="scope_clip">Clip</string>
+</resources>

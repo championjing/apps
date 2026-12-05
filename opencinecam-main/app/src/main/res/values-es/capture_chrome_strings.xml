@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_slot_shutter">OBTUR.</string>
+    <string name="capture_slot_wb">BB</string>
+    <string name="capture_slot_focus">ENFOQUE</string>
+    <string name="capture_slot_interval">INTERV.</string>
+    <string name="capture_slot_length">DURAC.</string>
+    <string name="capture_slot_resolution_name">Resolución</string>
+    <string name="capture_slot_fps_name">Cadencia de imagen</string>
+    <string name="capture_slot_shutter_name">Obturador</string>
+    <string name="capture_slot_iso_name">Sensibilidad ISO</string>
+    <string name="capture_slot_ev_name">Compensación de exposición</string>
+    <string name="capture_slot_wb_name">Balance de blancos</string>
+    <string name="capture_slot_focus_name">Enfoque</string>
+    <string name="capture_slot_interval_name">Intervalo</string>
+    <string name="capture_slot_length_name">Duración de la toma</string>
+    <string name="capture_slot_reason_not_ready">Esperando a la cámara.</string>
+    <string name="capture_slot_reason_single_resolution">Este modo tiene una sola resolución.</string>
+    <string name="capture_slot_reason_high_speed">Las cadencias altas lo ajustan automáticamente.</string>
+    <string name="capture_slot_reason_no_manual">Esta cámara no ofrece exposición manual.</string>
+    <string name="capture_slot_reason_no_ev">Esta cámara no ofrece compensación de exposición.</string>
+    <string name="capture_slot_iso_substituted">La cámara usa ISO %1$d (pedido: %2$d)</string>
+    <string name="capture_mode_button">Modo: %1$s</string>
+    <string name="capture_scopes_short">Scopes</string>
+    <string name="capture_scopes_toggle">Mostrar scopes</string>
+    <string name="capture_hold_busy_photo">Guardando foto…</string>
+    <string name="capture_hold_busy_burst">Haciendo ráfaga…</string>
+    <string name="capture_hold_busy_bracket">Haciendo bracketing…</string>
+    <string name="capture_hold_busy_light_trail">Creando estela de luz…</string>
+    <string name="capture_hold_busy_hint">Los controles vuelven al terminar</string>
+    <string name="capture_hold_operator_title">Controles bloqueados para la toma</string>
+    <string name="capture_hold_operator_hint">Detener, monitoreo y Ajustes siguen activos</string>
+    <string name="capture_hold_short_saving">Guardando…</string>
+    <string name="capture_hold_short_burst">Ráfaga…</string>
+    <string name="capture_hold_short_bracket">Bracketing…</string>
+    <string name="capture_hold_short_light_trail">Estela…</string>
+    <string name="capture_hold_caption_busy">Ocupada</string>
+    <string name="capture_hold_caption_locked">Bloqueado</string>
+    <string name="capture_unlock">Desbloquear</string>
+    <string name="capture_slot_reason_night">La foto nocturna ajusta esto automáticamente.</string>
+    <string name="capture_hold_busy_night">Procesando foto nocturna…</string>
+    <string name="capture_hold_busy_night_progress">Procesando foto nocturna… %1$d%%</string>
+    <string name="capture_hold_short_night">Nocturna…</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scope_reduce">Scopes verkleinern</string>
+    <string name="scope_enlarge">Scopes vergrößern</string>
+    <string name="scope_suspended">Pausiert</string>
+    <string name="scope_domain_isp">SDR gesch.</string>
+    <string name="scope_domain_sdr">SDR</string>
+    <string name="scope_domain_log">OC-Log2</string>
+    <string name="scope_domain_waiting">Kein Signal</string>
+    <string name="scope_black">Schwarz</string>
+    <string name="scope_shadow">Schatten</string>
+    <string name="scope_mid">Mitten</string>
+    <string name="scope_highlight">Lichter</string>
+    <string name="scope_clip">Clip</string>
+</resources>

@@ -264,8 +264,8 @@
                     <div class="form-group">
                         <label>竖屏比例</label>
                         <select id="verticalRatio">
-                            <option value="3:4">3:4 (标准)</option>
-                            <option value="9:16" selected>9:16 (手机)</option>
+                            <option value="3:4" selected>3:4 (标准)</option>
+                            <option value="9:16">9:16 (手机)</option>
                         </select>
                     </div>
                 </div>
@@ -651,8 +651,29 @@
             if (bgImage && bgImage !== 'none') {
                 const img = new Image();
                 img.onload = function() {
-                    // 绘制背景图片
-                    ctx.drawImage(img, 0, 0, width, height);
+                    // 计算图片和画布的宽高比
+                    const imgRatio = img.width / img.height;
+                    const canvasRatio = width / height;
+                    
+                    let drawWidth, drawHeight, drawX, drawY;
+                    
+                    // 根据宽高比决定缩放方式
+                    if (imgRatio > canvasRatio) {
+                        // 图片更宽，按高度缩放
+                        drawHeight = height;
+                        drawWidth = drawHeight * imgRatio;
+                        drawX = (width - drawWidth) / 2;
+                        drawY = 0;
+                    } else {
+                        // 图片更高，按宽度缩放
+                        drawWidth = width;
+                        drawHeight = drawWidth / imgRatio;
+                        drawX = 0;
+                        drawY = (height - drawHeight) / 2;
+                    }
+                    
+                    // 绘制背景图片（保持宽高比）
+                    ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
                     
                     // 绘制文字
                     drawText(ctx, textOverlay, width, height);

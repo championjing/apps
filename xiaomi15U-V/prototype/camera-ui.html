@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>相机交互原型 · 小米 15 Ultra 录像 v0.5</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --page:#F4F4F1;--card:#FFFFFF;--ink:#1D1F22;--ink2:#62666B;--line:#E3E4E0;
+  --rec:#E5484D;--ok:#8FD9B0;--warn:#E8B341;
+}
+html,body{background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:28px 32px 52px}
+.page-head{max-width:1180px;margin:0 auto 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:600;letter-spacing:.2px}
+.sub{font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.6}
+.sub b{color:var(--ink);font-weight:600}
+.tag{font-size:12px;color:var(--ink2);border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;white-space:nowrap}
+.stage{max-width:1180px;margin:0 auto;display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.device-wrap{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:12px}
+.device-cap{font-size:12px;color:var(--ink2);text-align:center;line-height:1.6}
+.side{flex:1 1 320px;min-width:300px;max-width:430px;display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h2{font-size:14px;font-weight:600;margin-bottom:14px}
+.ctrl-group{margin-bottom:15px}
+.ctrl-group:last-child{margin-bottom:0}
+.ctrl-label{font-size:11px;color:var(--ink2);margin-bottom:8px}
+.btns{display:flex;flex-wrap:wrap;gap:7px}
+.cbtn{font-size:12px;padding:7px 11px;border:1px solid var(--line);background:#FAFAF8;border-radius:8px;cursor:pointer;color:var(--ink);font-family:inherit;transition:.15s}
+.cbtn:hover{border-color:#B9BCB6;background:#fff}
+.cbtn.on{background:#1D1F22;border-color:#1D1F22;color:#fff}
+.state-list{font-size:12px;color:var(--ink2);line-height:2}
+.state-list b{color:var(--ink);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.note{font-size:12px;color:var(--ink2);line-height:1.8}
+.note li{margin-left:17px;margin-bottom:6px}
+.note strong{color:var(--ink);font-weight:600}
+.note .q{color:#8A6D1F;background:#FBF3DF;border-radius:4px;padding:1px 5px}
+table.map{width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.55}
+table.map th,table.map td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top;color:var(--ink2)}
+table.map th{color:var(--ink);font-weight:600}
+table.map tr:last-child td{border-bottom:0}
+table.map td b{color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#3A3F44}
+
+.device{position:relative;width:360px;height:780px;border-radius:44px;background:#1A1C1E;border:9px solid #23262A;box-shadow:0 18px 50px rgba(20,24,28,.18),inset 0 0 0 1px #3A3E42;overflow:hidden;transition:width .35s ease,height .35s ease}
+.device.landscape{width:700px;height:352px;border-radius:28px}
+.screen{position:absolute;inset:0;border-radius:35px;overflow:hidden;background:#080A0B}
+.device.landscape .screen{border-radius:19px}
+
+/* 取景框按方向设 3:4 / 4:3 作构图参考；成片恒为编码帧比例、不旋转。档位不改取景框比例，只叠遮罩。
+   2026-11-28：预览框改为靠上，顶部贴住「网格 / 录制比例」那一行的下沿，不再垂直居中 */
+.viewfinder{position:absolute;left:50%;top:64px;transform:translateX(-50%);height:360px;aspect-ratio:3/4;background:#111;overflow:hidden;cursor:crosshair}
+.device.landscape .viewfinder{top:0;left:50%;transform:translateX(-50%);height:100%;aspect-ratio:4/3}
+.device.landscape .vf-tag{display:none}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.42) 100%);pointer-events:none}
+.grid{position:absolute;inset:0;display:none;pointer-events:none}
+.grid.on{display:block}
+.grid i{position:absolute;background:rgba(255,255,255,.26)}
+.grid i:nth-child(1){left:33.33%;top:0;bottom:0;width:1px}
+.grid i:nth-child(2){left:66.66%;top:0;bottom:0;width:1px}
+.grid i:nth-child(3){top:33.33%;left:0;right:0;height:1px}
+.grid i:nth-child(4){top:66.66%;left:0;right:0;height:1px}
+/* 16:9 档：HAL 垂直裁 25%；遮罩按竖/横屏画成左右 / 上下 */
+.crop{position:absolute;left:0;right:0;height:12.5%;background:rgba(6,8,9,.68);z-index:2;pointer-events:none;display:none;align-items:center;justify-content:flex-end;padding-right:10px}
+.crop.top{top:0}
+.crop.bot{bottom:0}
+.crop span{font-size:9.5px;color:rgba(255,255,255,.75);font-family:ui-monospace,Menlo,monospace;letter-spacing:.5px}
+.device.ratio-16x9 .crop{display:flex}
+.device.portrait.ratio-16x9 .crop{top:0;bottom:0;height:auto;width:12.5%;align-items:center;justify-content:center;padding:0}
+.device.portrait.ratio-16x9 .crop.top{left:0;right:auto}
+.device.portrait.ratio-16x9 .crop.bot{left:auto;right:0}
+.device.portrait.ratio-16x9 .crop span{writing-mode:vertical-rl;letter-spacing:1px}
+.vf-tag{position:absolute;left:10px;top:10px;z-index:3;font-size:10px;font-weight:600;color:#EFF1F2;background:rgba(0,0,0,.52);border:1px solid rgba(255,255,255,.18);border-radius:5px;padding:4px 7px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.3px;pointer-events:none}
+.focus{position:absolute;width:76px;height:76px;transform:translate(-50%,-50%);opacity:0;transition:opacity .18s;pointer-events:none;z-index:4}
+.focus.show{opacity:1}
+.focus i{position:absolute;width:13px;height:13px;border-color:var(--warn);border-style:solid}
+.focus i:nth-child(1){left:0;top:0;border-width:2px 0 0 2px}
+.focus i:nth-child(2){right:0;top:0;border-width:2px 2px 0 0}
+.focus i:nth-child(3){left:0;bottom:0;border-width:0 0 2px 2px}
+.focus i:nth-child(4){right:0;bottom:0;border-width:0 2px 2px 0}
+.focus em{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--warn);transform:translate(-50%,-50%)}
+.ev{position:absolute;left:calc(50% + 46px);top:0;transform:translateY(-50%);font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--warn);white-space:nowrap;background:rgba(0,0,0,.4);padding:2px 5px;border-radius:4px}
+
+.top{position:absolute;top:0;left:0;right:0;padding:10px 16px 28px;background:linear-gradient(to bottom,rgba(0,0,0,.66),transparent);z-index:5}
+.statusbar{display:flex;justify-content:space-between;font-size:11px;color:#E9ECEE;font-family:ui-monospace,Menlo,monospace}
+.toprow{display:flex;align-items:center;gap:10px;margin-top:11px}
+.rec-dot{font-size:12px;font-weight:700;color:var(--rec);opacity:0;white-space:nowrap}
+.device.recording .rec-dot{opacity:1;animation:blink 1s infinite}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.22}}
+.timer{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:600;color:#fff;letter-spacing:1px;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.icons{margin-left:auto;display:flex;gap:8px}
+.icon-btn{width:34px;height:30px;border-radius:8px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14);color:#E8EAEC;font-size:11px;display:grid;place-items:center;cursor:pointer;font-family:inherit}
+.icon-btn:hover{background:rgba(255,255,255,.2)}
+.icon-btn.active{background:rgba(255,255,255,.26);color:#fff}
+
+.notif{position:absolute;top:78px;left:12px;right:12px;z-index:20;background:#1B1F23;border:1px solid #343A3F;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .25s ease,transform .25s ease,visibility .25s;box-shadow:0 10px 26px rgba(0,0,0,.42)}
+.notif.show{opacity:1;visibility:visible;transform:translateY(0)}
+.notif .ni{width:26px;height:26px;border-radius:7px;background:var(--rec);display:grid;place-items:center;color:#fff;font-size:11px;flex:0 0 auto}
+.notif b{display:block;font-size:12px;color:#EFF1F2;font-weight:600}
+.notif small{display:block;font-size:10px;color:#9AA1A7;margin-top:2px}
+
+.bottom{position:absolute;left:0;right:0;bottom:0;z-index:6;background:rgba(10,12,14,.86);backdrop-filter:blur(14px);padding:14px 16px 16px;color:#fff}
+.device.landscape .bottom{padding:10px 16px 12px}
+.badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:10.5px;color:var(--ok);background:#16251D;border:1px solid #284536;border-radius:6px;padding:4px 8px;font-family:ui-monospace,Menlo,monospace;white-space:nowrap;cursor:pointer}
+.badge:hover{background:#1D3226}
+.dev-text{font-size:10.5px;color:#8B9298}
+.file-entry{margin-left:auto;font-size:10.5px;color:#C7CBD0;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:4px 8px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.file-entry:hover{background:rgba(255,255,255,.14)}
+.meters{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.device.landscape .meters{margin-top:8px;gap:5px}
+.meter{display:flex;align-items:center;gap:8px;font-size:11px;color:#9AA0A6}
+.meter .lab{width:12px;flex:0 0 auto}
+.track{position:relative;flex:1;height:7px;background:#262A2E;border-radius:4px;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#4FAE7C;border-radius:4px;transition:width .08s linear}
+.hold{position:absolute;top:0;bottom:0;width:2px;background:#FFC107;left:0;transition:left .08s linear}
+.meter .db{width:48px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#D8DADD;flex:0 0 auto}
+.meter .clip{width:62px;font-size:10px;font-weight:700;color:var(--rec);flex:0 0 auto}
+.status{font-size:11px;color:#B9BEC3;margin:10px 0;min-height:15px}
+.device.landscape .status{margin:6px 0}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.tools{display:flex;flex-direction:column;gap:6px;flex:1 1 0;min-width:0}
+.tool{font-size:10.5px;color:#C7CBD0;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);border-radius:7px;padding:6px 4px;cursor:pointer;text-align:center;font-family:inherit;white-space:nowrap}
+.tool:hover{background:rgba(255,255,255,.14)}
+.tool.danger{color:#FF8A8E}
+.shutter{width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:transparent;display:grid;place-items:center;cursor:pointer;flex:0 0 auto;padding:0}
+.shutter .core{width:54px;height:54px;border-radius:50%;background:var(--rec);transition:width .24s ease,height .24s ease,border-radius .24s ease}
+.device.recording .shutter .core{width:24px;height:24px;border-radius:5px}
+.device.landscape .shutter{width:56px;height:56px}
+.device.landscape .shutter .core{width:42px;height:42px}
+
+.filebar{display:flex;align-items:center;justify-content:space-between;margin-top:12px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+.device.landscape .filebar{margin-top:8px;padding-top:8px}
+.filebar h3{font-size:11px;color:#9AA0A6;font-weight:500}
+.file-list{max-height:130px;overflow-y:auto;margin-top:8px;transition:max-height .28s ease,margin .28s ease}
+.file-list.collapsed{max-height:0;margin-top:0;overflow:hidden}
+.file-list::-webkit-scrollbar{width:4px}
+.file-list::-webkit-scrollbar-thumb{background:#3A3F44;border-radius:2px}
+.file-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
+.file-row:last-child{border-bottom:0}
+.thumb{width:40px;height:26px;border-radius:4px;flex:0 0 auto;background:linear-gradient(135deg,#3B4A55,#6E7C84 55%,#4A3B30);position:relative;overflow:hidden}
+.thumb::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;border:1.5px solid rgba(255,255,255,.8);border-radius:50%;transform:translate(-50%,-50%)}
+.file-meta{min-width:0}
+.file-meta b{display:block;font-size:10.5px;font-weight:500;color:#E7E9EB;font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-meta small{display:block;font-size:10px;color:#8B9298;margin-top:2px}
+.file-play{margin-left:auto;font-size:10px;color:var(--ok);border:1px solid #2A4A38;border-radius:5px;padding:3px 7px;flex:0 0 auto}
+.file-check{margin-left:auto;flex:0 0 auto;display:none;accent-color:var(--rec);width:15px;height:15px}
+.device.selection .file-check{display:block}
+.device.selection .file-play{display:none}
+.del-row{display:none;justify-content:flex-end;margin-top:9px}
+.device.selection .del-row{display:flex}
+.del-row button{font-size:11px;color:#FF8A8E;background:transparent;border:1px solid rgba(229,72,77,.4);border-radius:7px;padding:5px 11px;cursor:pointer;font-family:inherit}
+
+.overlay{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.54);display:none;place-items:center;padding:24px}
+.overlay.show{display:grid}
+.dialog{background:#1B1E21;border:1px solid #34383D;border-radius:14px;padding:18px;width:100%;max-width:286px;color:#ECEEEF;box-shadow:0 18px 40px rgba(0,0,0,.4)}
+.dialog h3{font-size:14px;font-weight:600;margin-bottom:9px}
+.dialog p{font-size:12px;color:#A8AEB3;line-height:1.7}
+.dialog .preview{height:110px;border-radius:8px;margin:12px 0;background:linear-gradient(135deg,#3B4A55,#6E7C84 55%,#4A3B30);position:relative}
+.dialog .preview::after{content:"预览画面";position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:10px;color:rgba(255,255,255,.7)}
+.dialog .kv{font-size:11px;color:#9AA1A7;line-height:1.8;font-family:ui-monospace,Menlo,monospace}
+.dialog .btns{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;padding:9px;border-radius:8px;font-size:12px;cursor:pointer;border:1px solid #3A3F44;background:#262A2E;color:#DDE0E2;font-family:inherit}
+.btn.primary{background:var(--rec);border-color:var(--rec);color:#fff}
+.toast{position:absolute;left:50%;bottom:24px;transform:translate(-50%,12px);z-index:40;background:rgba(28,32,35,.94);border:1px solid #3A4045;color:#E8EBED;font-size:11px;padding:9px 14px;border-radius:9px;opacity:0;transition:.24s;pointer-events:none;white-space:nowrap;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.device.landscape .bottom{display:grid;grid-template-columns:1fr auto;column-gap:18px;row-gap:6px;align-items:center;padding:9px 16px}
+.device.landscape .badge-row{grid-column:1;grid-row:1}
+.device.landscape .meters{grid-column:1;grid-row:2;margin:0}
+.device.landscape .controls{grid-column:2;grid-row:1 / 3}
+.device.landscape .status,.device.landscape .tools,.device.landscape .filebar,.device.landscape .file-list,.device.landscape .del-row{display:none}
+.device.landscape.device.recording .shutter .core{width:20px;height:20px;border-radius:5px}
+.dialog .frow{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #2E3338;cursor:pointer}
+.dialog .frow:last-of-type{border-bottom:0}
+.dialog .frow:hover b{color:var(--ok)}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div>
+    <h1>相机交互原型 · v0.5</h1>
+    <p class="sub">小米 15 Ultra 录像 APP · 默认竖屏跟随系统；<b>成片 = 编码帧原样封装，恒为 4:3 / 16:9</b>，不写 tkhd 旋转矩阵（编码帧本身已正立）。取景框比例随方向联动，仅作构图参考。正式改 Kotlin UI 之前的交互验证稿，取景、电平、文件均为模拟数据。</p>
+    <p style="margin:8px 0 0;padding:8px 10px;border:1px solid #8a6a2a;border-radius:6px;background:#2a2314;color:#f0d79a;font-size:12px;line-height:1.6">⚠️ <b>v0.5 修订（2026-11-28）</b>：用户手动实测「预览正常、成片倒立 180°」，确认编码帧本身已正立，靠 tkhd 旋转矩阵做方向联动的 v0.4 方案<strong>已废弃</strong>。现行定案：成片恒写单位矩阵、比例恒 4:3 / 16:9；下方 v0.4 设计依据中涉及 tkhd 旋转的段落保留作历史追溯，以 spec §14.8 为准。</p>
+  </div>
+  <span class="tag">2026-11-28 · 不改 Android 代码</span>
+</header>
+
+<main class="stage">
+  <section class="device-wrap">
+    <div class="device portrait" id="device">
+      <div class="screen">
+
+        <div class="viewfinder" id="viewfinder">
+          <svg class="scene" viewBox="0 0 1600 1200" preserveAspectRatio="xMidYMid slice" aria-label="模拟取景画面（母带满幅，取景框 3:4 构图参考）">
+            <rect width="1600" height="1200" fill="#3E4951"/>
+            <rect x="110" y="90" width="790" height="750" rx="8" fill="#D9DEDC"/>
+            <rect x="130" y="110" width="750" height="710" fill="#9FB6C2"/>
+            <path d="M130 570 Q330 450 520 545 T880 495 L880 820 L130 820Z" fill="#728B96"/>
+            <path d="M130 665 Q360 575 570 640 T880 600 L880 820 L130 820Z" fill="#5D7480"/>
+            <rect x="495" y="110" width="12" height="710" fill="#E4E7E4"/>
+            <rect x="130" y="455" width="750" height="12" fill="#E4E7E4"/>
+            <rect x="96" y="830" width="818" height="18" fill="#C9CFCC"/>
+            <rect x="0" y="848" width="1600" height="352" fill="#5B4838"/>
+            <rect x="0" y="848" width="1600" height="10" fill="#725A46"/>
+            <ellipse cx="1160" cy="1082" rx="210" ry="30" fill="#403327" opacity=".55"/>
+            <path d="M1100 1076 L1118 970 L1210 970 L1228 1076 Z" fill="#D8D3C8"/>
+            <path d="M1118 970 Q1164 958 1210 970" fill="none" stroke="#B9B3A7" stroke-width="6"/>
+            <path d="M1228 996 Q1272 990 1268 1028 Q1264 1056 1228 1054" fill="none" stroke="#D8D3C8" stroke-width="13"/>
+            <rect x="1310" y="1012" width="120" height="126" rx="8" fill="#8C744F"/>
+            <path d="M1368 1012 Q1330 956 1352 910 M1368 1012 Q1406 960 1394 906 M1368 1012 Q1372 946 1372 896" fill="none" stroke="#5C7A5B" stroke-width="9" stroke-linecap="round"/>
+            <ellipse cx="1352" cy="910" rx="22" ry="11" fill="#6E9169" transform="rotate(-28 1352 910)"/>
+            <ellipse cx="1394" cy="906" rx="22" ry="11" fill="#6E9169" transform="rotate(24 1394 906)"/>
+            <ellipse cx="1372" cy="896" rx="16" ry="24" fill="#7CA176"/>
+            <circle cx="240" cy="1012" r="46" fill="#C7C2B4"/>
+            <circle cx="240" cy="1012" r="30" fill="#3E4951"/>
+            <rect x="1040" y="80" width="430" height="14" rx="7" fill="#4A555C" opacity=".5"/>
+          </svg>
+          <div class="vignette"></div>
+          <div class="grid" id="grid"><i></i><i></i><i></i><i></i></div>
+          <div class="crop top"><span>裁掉 12.5%</span></div>
+          <div class="crop bot"><span>裁掉 12.5%</span></div>
+          <div class="vf-tag" id="vfTag">3:4 FULL SENSOR · 零裁切</div>
+          <div class="focus" id="focus"><i></i><i></i><i></i><i></i><em></em><span class="ev" id="ev">EV +0.0</span></div>
+        </div>
+
+        <div class="top">
+          <div class="statusbar"><span id="clock">09:07</span><span>5G · 87%</span></div>
+          <div class="toprow">
+            <span class="rec-dot">● REC</span>
+            <span class="timer" id="timer">00:00:00</span>
+            <div class="icons">
+              <button class="icon-btn" id="gridBtn" title="三分构图网格">网格</button>
+              <button class="icon-btn" id="ratioBtn" title="成片 4:3，点击切换 满幅 / 16:9 裁切">4:3</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="notif" id="notif">
+          <div class="ni">●</div>
+          <div><b>正在录像</b><small id="notifSub">1600×1200 母带 → 成片 4:3 · 48k/24bit · 前台服务保活</small></div>
+        </div>
+
+        <div class="bottom">
+          <div class="badge-row">
+            <button class="badge" id="badge" title="点击切换画幅">成片4:3 · 1600×1200·HEVC·18.5M / 48k24·USB麦</button>
+            <span class="dev-text" id="devText">DJI Mic Mini 接收器 · UNPROCESSED</span>
+            <button class="file-entry" id="fileEntry" title="查看录像文件">文件（3）</button>
+          </div>
+
+          <div class="meters">
+            <div class="meter"><span class="lab">L</span><div class="track"><div class="fill" id="fillL"></div><div class="hold" id="holdL"></div></div><span class="db" id="dbL">-</span><span class="clip" id="clipL"></span></div>
+            <div class="meter"><span class="lab">R</span><div class="track"><div class="fill" id="fillR"></div><div class="hold" id="holdR"></div></div><span class="db" id="dbR">-</span><span class="clip" id="clipR"></span></div>
+          </div>
+
+          <div class="status" id="status">待机 · 点击取景区域可对焦</div>
+
+          <div class="controls">
+            <div class="tools">
+              <button class="tool" id="manageBtn">管理文件</button>
+            </div>
+            <button class="shutter" id="shutter" title="开始 / 停止录制"><span class="core"></span></button>
+            <div class="tools">
+              <button class="tool" data-act="selftest">编码器自检</button>
+              <button class="tool" id="fileToggle">展开文件</button>
+            </div>
+          </div>
+
+          <div class="filebar"><h3 id="fileTitle">录像文件（3）</h3><span style="font-size:10px;color:#6E757B">Download/MOV</span></div>
+          <div class="file-list" id="fileList"></div>
+          <div class="del-row"><button id="delBtn">删除所选</button></div>
+        </div>
+
+        <div class="overlay" id="overlay">
+          <div class="dialog" id="dialog"></div>
+        </div>
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+    <p class="device-cap" id="deviceCap">竖屏 360 × 780 · 取景框 3:4（构图参考）<br>成片 4:3 · 1600×1200 原样封装，不写旋转矩阵</p>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>演示控制台</h2>
+      <div class="ctrl-group">
+        <div class="ctrl-label">录制状态</div>
+        <div class="btns">
+          <button class="cbtn on" data-act="idle">待机</button>
+          <button class="cbtn" data-act="record">录制中</button>
+          <button class="cbtn" data-act="saved">已保存</button>
+          <button class="cbtn" data-act="unplug">USB 麦拔出</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label">音频输入</div>
+        <div class="btns">
+          <button class="cbtn on" data-act="mic-usb">USB 麦</button>
+          <button class="cbtn" data-act="mic-builtin">内置麦</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label">画幅档位（母带恒定，成片比例随方向联动）</div>
+        <div class="btns">
+          <button class="cbtn on" data-act="ratio43">满幅 1600×1200</button>
+          <button class="cbtn" data-act="ratio169">16:9 裁切</button>
+          <button class="cbtn" data-act="grid">网格线</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label">方向 · 默认竖屏，跟随系统旋转（A 方案）</div>
+        <div class="btns">
+          <button class="cbtn on" data-act="follow">跟随系统</button>
+          <button class="cbtn" data-act="rotate">模拟系统旋转</button>
+          <button class="cbtn on" data-act="lockrec">录制中锁定</button>
+        </div>
+        <div class="btns" style="margin-top:7px">
+          <button class="cbtn" data-act="portrait">手动竖屏</button>
+          <button class="cbtn" data-act="landscape">手动横屏</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <div class="btns"><button class="cbtn" data-act="reset">重置原型</button></div>
+      </div>
+      <div class="state-list" style="border-top:1px solid var(--line);padding-top:12px;margin-top:4px">
+        状态 <b id="sMode">待机</b> · 布局 <b id="sOri">竖屏</b> · 麦 <b id="sMic">USB</b><br>
+        成片 <b id="sAspect">4:3</b> · 档位 <b id="sTier">满幅</b> · 系统方向 <b id="sSys">竖</b><br>
+        跟随 <b id="sFollow">开</b> · 录制中锁定 <b id="sLock">开</b> · 计时 <b id="sTime">00:00:00</b> · 文件 <b id="sFiles">3</b> 个
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>交互层级</h2>
+      <ul class="note">
+        <li><strong>取景层</strong>：按方向设取景框比例 <strong>竖屏 3:4、横屏 4:3</strong>（构图参考，预览等比缩放不旋转；成片比例恒 4:3 / 16:9）；切到 16:9 档时竖屏<strong>左右</strong>各 12.5%、横屏<strong>上下</strong>各 12.5% 遮罩标出裁切范围。点击取景对焦并给 EV 提示，可叠三分网格。</li>
+        <li><strong>信息层</strong>：顶部 REC 与计时；格式角标显示成片比例、母带规格与音频协商结果，点角标可切画幅。</li>
+        <li><strong>控制层</strong>：圆形快门（待机圆点 / 录制方块）、L-R 电平表、状态行。</li>
+        <li><strong>系统层</strong>：录制时前台服务常驻通知、USB 麦拔出<strong>自动停止并保存</strong>（不弹确认）、文件播放与多选删除。<strong>不做电池策略引导</strong>（App 常驻前台服务）。</li>
+        <li>电平按真机逻辑 <code>80ms</code> 刷新：RMS 实条 + 峰值保持线，<code>≥ -1dB</code> 红色并累计 CLIP。</li>
+        <li><strong>方向层</strong>：默认竖屏，跟随系统方向旋转；<strong>A 方案</strong>录制中锁定、停止后恢复，Activity 不重建，整段录像方向锁定；成片不写 tkhd 旋转矩阵。</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2>与现有 Kotlin 实现的映射</h2>
+      <table class="map">
+        <tr><th>原型</th><th>MainActivity.buildUi()</th></tr>
+        <tr><td>圆形快门</td><td>文字按钮 <code>● 录制 / ■ 停止</code></td></tr>
+        <tr><td>REC + 计时</td><td>recDot + timeText（一致）</td></tr>
+        <tr><td>格式角标</td><td>parseBadge() 文案（一致）</td></tr>
+        <tr><td>L/R 电平表</td><td>updateMeter() 阈值与配色（一致）</td></tr>
+        <tr><td>文件可折叠</td><td>常驻 160dp 滚动列表</td></tr>
+        <tr><td>取景框方向联动 + 画幅切换（成片比例恒定）</td><td>暂无（固定 1080p 横版），新增提案</td></tr>
+        <tr><td>对焦 / 网格 / 横屏</td><td>暂无，新增提案</td></tr>
+      </table>
+      <p class="note" style="margin-top:12px">相对现有布局的改动集中在<span class="q">快门形态、文件抽屉、画幅切换、相机手势</span>四处；<strong>已移除</strong>电池策略引导、实拍按钮与顶部文件按钮。</p>
+    </div>
+
+    <div class="panel">
+      <h2>画幅与方向 · 设计依据</h2>
+      <ul class="note">
+        <li>主摄 LYT-900 原生 <strong>4:3</strong>（8192×6144）。满幅档 = 传感器满幅读出（Open Gate），<strong>零裁切</strong>；16:9 档由 HAL 在垂直方向居中裁掉 25%（上下各 12.5%），画面不拉伸但丢垂直视角。</li>
+        <li><strong>编码帧恒定，与握持方向无关</strong>：MediaCodec 始终编横向帧（满幅 1600×1200 / 裁切 1920×1080），<strong>不会</strong>去编 1200×1600 的竖帧。编码帧本身已正立，成片原样封装、不靠元数据旋转。</li>
+        <li><strong>v0.5 定案：成片不写旋转矩阵</strong>：真机实测编码帧本身已正立，写 90°/180° 只会让手机播放器把画面转歪（用户实测倒立 180°）。成片比例 = 编码帧比例，恒 <strong>4:3（1600×1200）</strong> / <strong>16:9（1920×1080）</strong>；要拿正立竖版 3:4 需 v2 做像素级烘焙旋转（spec §14.8）。</li>
+        <li><strong>裁切遮罩随方向联动</strong>：16:9 档由 HAL 垂直居中裁 25%（上下各 12.5%），原型按竖/横屏把遮罩画成左右 / 上下，仅作构图提示；成片本身不旋转。</li>
+      </ul>
+      <table class="map" style="margin-top:12px">
+        <tr><th>档位</th><th>编码帧 = 成片</th><th>成片比例</th></tr>
+        <tr><td>满幅 Open Gate</td><td><b>1600×1200</b></td><td><b>4:3</b></td></tr>
+        <tr><td>16:9 裁切</td><td><b>1920×1080</b></td><td><b>16:9</b></td></tr>
+      </table>
+      <ul class="note" style="margin-top:12px">
+        <li><strong>4:3 尺寸已定案 1600×1200</strong>：H.265 L4/4.1 的 <code>MaxLumaPs = 2,228,224</code>；1,920,000 落在 L4.0 内，≈18.5Mbps；回退档 1440×1080（≈15Mbps）；1920×1440 需 Level 5，v1 不用。真机探测编码器支持列表后定。</li>
+        <li><strong>硬编尺寸上限</strong>需真机查 <code>getOutputSizes()</code> 与 <code>/vendor/etc/media_codecs_c2.xml</code>，不能假定 4000×3000 可编。</li>
+        <li>预览 <code>AutoFitTextureView</code> 按方向设 <strong>竖 (3,4) / 横 (4,3)</strong>，底层 buffer 本身已正立；预览 <code>setTransform</code> 只做等比缩放、<strong>不旋转</strong>（spec §14.7）；旋转手机只重排 UI，不改编码尺寸。</li>
+        <li><strong>剪辑兼容性</strong>：v0.5 不写旋转矩阵，任何播放器都按编码帧原样显示，不再有「不读矩阵就横躺」的问题；代价是成片为横向 4:3 / 16:9。正立竖版 3:4 需 v2 像素级烘焙旋转。</li>
+        <li><strong>后期代价</strong>：4:3 母带导入剪映 16:9 / 9:16 时间线会有黑边或需手动重构图；换来一次拍摄、后期任意裁成 16:9 / 1:1 / 9:16。</li>
+        <li><strong>A 方案</strong>：manifest 给 Activity 配 <code>configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"</code>，旋转不重建 Activity、预览 Surface 不销毁；录制中锁定方向，停止后恢复跟随系统。</li>
+        <li><strong>切换画幅需重建会话</strong>：尺寸变化要求重建 <code>CameraCaptureSession</code> + <code>MediaCodec</code>，故只允许待机态切档，录制中锁定画幅。</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2>已定案与真机待办</h2>
+      <ul class="note">
+        <li><strong>方向</strong>：默认竖屏 → 跟随系统；方案 <strong>A</strong>（不重建 Activity + 录制中锁定，停止后恢复）。</li>
+        <li><strong>成片比例恒定</strong>：满幅 <strong>4:3（1600×1200）</strong> / 裁切 <strong>16:9（1920×1080）</strong>，与握持方向无关；成片 = 编码帧原样封装、<strong>不写 tkhd 旋转矩阵</strong>。取景框比例仍随方向联动，只作构图参考。</li>
+        <li><strong>画幅</strong>：默认满幅直录 <strong>1600×1200 / ≈18.5Mbps</strong>；16:9 可切（1080p30 / 20Mbps），仅待机切。</li>
+        <li><strong>USB 麦拔出</strong>：<strong>自动停止并保存</strong>当前文件，不弹确认、不交用户决定。</li>
+        <li><strong>入口</strong>：<strong>不设二级设置页</strong>；画幅走顶部图标 + 格式角标，文件走角标行「文件（N）」。</li>
+        <li><strong>不做</strong>：电池策略引导（常驻前台服务）、实拍按钮、顶部文件按钮。</li>
+        <li><span class="q">真机待办</span> 探测 <code>c2.qti.hevc.encoder</code> 是否支持 1600×1200（真机已确认支持）；确认成片在手机播放器里正立；剪映导入、USB 麦热插拔、M5 稳定性。</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<script>
+(function(){
+  const $ = s => document.querySelector(s);
+  const device = $('#device'), viewfinder = $('#viewfinder');
+  const state = {
+    mode:'idle', orientation:'portrait', systemOrientation:'portrait',
+    followSystem:true, lockWhileRecording:true,
+    aspect:'4:3', mic:'usb', grid:false,
+    seconds:0, filesOpen:false, selection:false,
+    selected:new Set(), files:[]
+  };
+  const seed = [
+    {name:'V_20261128_013245.mov', sec:5,  mb:13.0, aspect:'4:3', disp:'4:3'},
+    {name:'V_20261128_014102.mov', sec:8,  mb:20.8, aspect:'4:3', disp:'4:3'},
+    {name:'V_20261128_085412.mov', sec:10, mb:26.0, aspect:'4:3', disp:'4:3'}
+  ];
+  state.files = seed.map((f,i)=>({id:'f'+i, ...f}));
+
+  let holdL=-120, holdR=-120, clipL=0, clipR=0, focusTimer=null, toastTimer=null;
+
+  const pad = n => String(n).padStart(2,'0');
+  const fmt = s => pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
+  const nowName = () => { const d=new Date(); return 'V_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'.mov'; };
+  const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+  const vLabel = a => a==='4:3' ? '1600×1200' : '1080p30';
+  const vSpec  = a => a==='4:3' ? '1600×1200·HEVC·18.5M' : '1080p30·HEVC·20M';
+  // v0.5：成片 = 编码帧原样封装，比例与握持方向无关，恒为编码帧比例（spec §14.8）
+  const dispRatio = () => state.aspect==='4:3' ? '4:3' : '16:9';
+  const dispDims  = () => state.aspect==='4:3' ? '1600×1200' : '1920×1080';
+  const cropAxis = () => state.orientation==='portrait' ? '左右' : '上下';
+
+  function showToast(msg){
+    const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2100);
+  }
+
+  function startRecord(){
+    if(state.mode==='recording') return;
+    state.mode='recording'; state.seconds=0;
+    holdL=-120; holdR=-120; clipL=0; clipR=0;
+    render();
+  }
+
+  function stopRecord(reason){
+    if(state.mode==='idle') return;
+    const sec=Math.max(state.seconds,1);
+    state.files.unshift({id:'f'+Date.now(), name:nowName(), sec, mb:+(sec*2.6).toFixed(1), aspect:state.aspect, disp:dispRatio()});
+    state.mode='saved'; state.seconds=0;
+    render();
+    showToast(reason || ('已保存 · '+state.files[0].name));
+  }
+
+  function setMode(mode){
+    if(mode==='record'){ startRecord(); return; }
+    if(mode==='saved') { if(state.mode==='recording') stopRecord(); else { state.mode='saved'; render(); } return; }
+    state.mode=mode; state.seconds=0; render();
+  }
+
+  function unplug(){
+    state.mic='builtin'; render();
+    if(state.mode==='recording'){
+      $('#status').textContent='USB 麦已拔出 · 自动停止并保存…';
+      showToast('USB 麦已拔出 · 自动停止并保存当前文件');
+      setTimeout(()=>{ if(state.mode==='recording') stopRecord('USB 麦已拔出 · 已自动停止并保存'); }, 900);
+    }else{
+      render(); showToast('已切换为内置麦 · UNPROCESSED 降级链');
+    }
+  }
+
+  function setAspect(a){
+    if(a!=='4:3'&&a!=='16:9') return;
+    state.aspect=a; render();
+    showToast(a==='4:3'
+      ? dispRatio()+' 满幅直录 · 母带 1600×1200 零裁切，原样封装不旋转'
+      : dispRatio()+' 输出 · 母带垂直裁 25%，成片表现为'+cropAxis()+'各裁 12.5%');
+  }
+
+  function setOrientation(o, manual){
+    if(manual) state.followSystem=false;
+    state.orientation=o;
+    device.classList.toggle('landscape',o==='landscape');
+    device.classList.toggle('portrait',o==='portrait');
+    state.filesOpen=false;
+    render();
+  }
+
+  function applySystemOrientation(o){
+    if(o!=='portrait'&&o!=='landscape') return;
+    state.systemOrientation=o;
+    if(!state.followSystem){ render(); return; }
+    if(state.lockWhileRecording && state.mode==='recording'){
+      render();
+      showToast('录制中已锁定方向，系统旋转暂不生效');
+      return;
+    }
+    setOrientation(o);
+    showToast('系统方向变为'+(o==='portrait'?'竖屏':'横屏')+'，成片比例 '+dispRatio());
+  }
+
+  function setMic(m){
+    state.mic=m; render();
+    showToast(m==='usb' ? '已接入 USB 麦 · 48k/24bit PCM_I24_PACKED' : '内置麦 · 48k/24bit UNPROCESSED');
+  }
+
+  function openDialog(type, file){
+    const d=$('#dialog');
+    if(type==='play'){
+      d.innerHTML='<h3>播放录像</h3><div class="preview"></div><div class="kv">'+file.name+'<br>'+fmt(file.sec)+' · '+file.mb.toFixed(1)+' MB<br>成片 '+(file.disp||'4:3')+' ('+dispDimsOf(file.disp)+')<br>母带 '+vLabel(file.aspect||'4:3')+' HEVC / 48k 24bit PCM</div><p style="margin-top:10px">原型仅演示交互，真机由系统播放器 ACTION_VIEW 打开。</p><div class="btns"><button class="btn primary" data-dlg="close">关闭</button></div>';
+    }else if(type==='files'){
+      const rows=state.files.map(f=>'<div class="frow" data-file-id="'+f.id+'"><div class="thumb"></div><div class="file-meta"><b>'+f.name+'</b><small>'+fmt(f.sec)+' · '+f.mb.toFixed(1)+' MB · 成片 '+(f.disp||'4:3')+'</small></div><span class="file-play">播放</span></div>').join('');
+      d.innerHTML='<h3>录像文件（'+state.files.length+'）</h3><p>Download/MOV · 点击条目播放；多选删除在竖屏列表里操作。</p>'+(rows||'<p style="margin-top:10px">还没有录像</p>')+'<div class="btns"><button class="btn primary" data-dlg="close">关闭</button></div>';
+    }
+    $('#overlay').classList.add('show');
+  }
+  function closeDialog(){ $('#overlay').classList.remove('show'); }
+  const dimsMap = {'4:3':'1600×1200','16:9':'1920×1080'};
+  function dispDimsOf(r){ return dimsMap[r] || '1600×1200'; }
+
+  $('#overlay').addEventListener('click', e=>{
+    if(e.target.id==='overlay'){ closeDialog(); return; }
+    const row=e.target.closest('[data-file-id]');
+    if(row){
+      const item=state.files.find(x=>x.id===row.dataset.fileId);
+      if(item) openDialog('play',item);
+      return;
+    }
+    const a=e.target.closest('[data-dlg]');
+    if(a) closeDialog();
+  });
+
+  function render(){
+    const dr = dispRatio();
+    device.classList.toggle('recording',state.mode==='recording');
+    device.classList.toggle('selection',state.selection);
+    device.classList.toggle('ratio-16x9',state.aspect==='16:9');
+    $('#notif').classList.toggle('show',state.mode==='recording');
+    $('#timer').textContent=fmt(state.seconds);
+    $('#sTime').textContent=fmt(state.seconds);
+    $('#sMode').textContent={idle:'待机',recording:'录制中',saved:'已保存'}[state.mode];
+    $('#sOri').textContent=state.orientation==='portrait'?'竖屏':'横屏';
+    $('#sMic').textContent=state.mic==='usb'?'USB':'内置';
+    $('#sAspect').textContent=dr;
+    $('#sTier').textContent=state.aspect==='4:3'?'满幅':'裁切';
+    $('#sSys').textContent=state.systemOrientation==='portrait'?'竖':'横';
+    $('#sFollow').textContent=state.followSystem?'开':'关';
+    $('#sLock').textContent=state.lockWhileRecording?'开':'关';
+    $('#sFiles').textContent=state.files.length;
+    $('#deviceCap').innerHTML = state.orientation==='portrait'
+      ? '竖屏 360 × 780 · 取景框 3:4（构图参考）<br>当前成片 '+dr+' ('+dispDims()+') · 不写旋转矩阵'
+      : '横屏 700 × 352 · 取景框 4:3<br>当前成片 '+dr+' ('+dispDims()+') · 不写旋转矩阵';
+    $('#badge').textContent='成片'+dr+' · '+vSpec(state.aspect)+' / 48k24·'+(state.mic==='usb'?'USB麦':'内置麦');
+    $('#devText').textContent=state.mic==='usb'?'DJI Mic Mini 接收器 · UNPROCESSED':'内置麦克风 · UNPROCESSED';
+    $('#notifSub').textContent=vLabel(state.aspect)+' 母带 → 成片 '+dr+' · 48k/24bit · 前台服务保活';
+    $('#ratioBtn').textContent=dr;
+    $('#ratioBtn').title='成片 '+dr+' ('+dispDims()+')，点击切换 满幅 / 16:9 裁切';
+    $('#ratioBtn').classList.toggle('active',state.aspect==='16:9');
+    $('#vfTag').textContent=state.aspect==='4:3'
+      ? dr+' FULL SENSOR · 零裁切'
+      : dr+' · '+cropAxis()+'各裁 12.5%';
+    $('#fileEntry').textContent='文件（'+state.files.length+'）';
+    $('#status').textContent={
+      idle:'待机 · 点击取景区域可对焦',
+      recording:'录制中 · 首帧视频到达时锚定音频，音画从 0 对齐',
+      saved:'已保存 · '+ (state.files[0]?state.files[0].name:'')
+    }[state.mode];
+    $('#grid').classList.toggle('on',state.grid);
+    $('#gridBtn').classList.toggle('active',state.grid);
+    $('#manageBtn').textContent=state.selection?'取消多选':'管理文件';
+    $('#manageBtn').classList.toggle('danger',state.selection);
+    $('#fileToggle').textContent=state.filesOpen?'收起文件':'展开文件';
+    $('#fileList').classList.toggle('collapsed',!state.filesOpen);
+    $('#fileTitle').textContent=(state.selection?'已选 '+state.selected.size+' 个 · ':'')+'录像文件（'+state.files.length+'）';
+    renderFiles();
+    document.querySelectorAll('[data-act="idle"],[data-act="record"],[data-act="saved"]').forEach(b=>b.classList.remove('on'));
+    const am={idle:'idle',recording:'record',saved:'saved'}[state.mode];
+    const ab=document.querySelector('[data-act="'+am+'"]'); if(ab) ab.classList.add('on');
+    document.querySelectorAll('[data-act="mic-usb"],[data-act="mic-builtin"]').forEach(b=>b.classList.remove('on'));
+    document.querySelector('[data-act="mic-'+(state.mic==='usb'?'usb':'builtin')+'"]').classList.add('on');
+    document.querySelectorAll('[data-act="ratio43"],[data-act="ratio169"]').forEach(b=>b.classList.remove('on'));
+    document.querySelector('[data-act="'+(state.aspect==='4:3'?'ratio43':'ratio169')+'"]').classList.add('on');
+    document.querySelectorAll('[data-act="portrait"],[data-act="landscape"]').forEach(b=>b.classList.remove('on'));
+    if(!state.followSystem) document.querySelector('[data-act="'+state.orientation+'"]').classList.add('on');
+    document.querySelector('[data-act="follow"]').classList.toggle('on',state.followSystem);
+    document.querySelector('[data-act="lockrec"]').classList.toggle('on',state.lockWhileRecording);
+  }
+
+  function renderFiles(){
+    const list=$('#fileList'); list.innerHTML='';
+    state.files.forEach(f=>{
+      const row=document.createElement('div');
+      row.className='file-row'; row.dataset.id=f.id;
+      row.innerHTML='<div class="thumb"></div><div class="file-meta"><b>'+f.name+'</b><small>'+fmt(f.sec)+' · '+f.mb.toFixed(1)+' MB · 成片 '+(f.disp||'4:3')+' / 母带 '+vLabel(f.aspect||'4:3')+'</small></div><span class="file-play">播放</span><input class="file-check" type="checkbox" '+(state.selected.has(f.id)?'checked':'')+'>';
+      row.addEventListener('click',e=>{
+        if(e.target.classList.contains('file-check')){
+          e.target.checked?state.selected.add(f.id):state.selected.delete(f.id);
+          render(); return;
+        }
+        if(state.selection){ state.selected.has(f.id)?state.selected.delete(f.id):state.selected.add(f.id); render(); return; }
+        openDialog('play',f);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  function paintMeter(side,rms,peak,clip){
+    const p=v=>clamp((v+60)/60*100,0,100);
+    $('#fill'+side).style.width=p(rms)+'%';
+    $('#hold'+side).style.left=p(peak)+'%';
+    const db=$('#db'+side);
+    db.textContent=rms<=-119?'-':(peak>=0?'+':'')+peak.toFixed(1);
+    db.style.color=peak>=-1?'#FF5252':peak>=-6?'#FFC107':'#D8DADD';
+    $('#fill'+side).style.background=peak>=-1?'#E5484D':peak>=-6?'#D8A33C':'#4FAE7C';
+    $('#clip'+side).textContent=clip>0?'CLIP ×'+clip:'';
+  }
+
+  function levelTick(){
+    if(state.mode!=='recording'){
+      paintMeter('L',-120,-120,0); paintMeter('R',-120,-120,0); return;
+    }
+    const t=Date.now()/1000;
+    const base=-24+7*Math.sin(t*1.6)+4*Math.sin(t*4.1)+2*Math.sin(t*9.3);
+    const rmsL=base+(Math.random()*5-2.5), rmsR=base+1.5+(Math.random()*5-2.5);
+    const peakL=rmsL+6+Math.random()*4, peakR=rmsR+6+Math.random()*4;
+    holdL=Math.max(peakL,holdL-1.2); holdR=Math.max(peakR,holdR-1.2);
+    if(peakL>=-1) clipL++; if(peakR>=-1) clipR++;
+    paintMeter('L',rmsL,holdL,clipL); paintMeter('R',rmsR,holdR,clipR);
+  }
+
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]');
+    if(b){
+      const a=b.dataset.act;
+      if(a==='idle'||a==='record'||a==='saved') setMode(a);
+      else if(a==='unplug') unplug();
+      else if(a==='mic-usb') setMic('usb');
+      else if(a==='mic-builtin') setMic('builtin');
+      else if(a==='ratio43') setAspect('4:3');
+      else if(a==='ratio169') setAspect('16:9');
+      else if(a==='portrait'||a==='landscape') setOrientation(a, true);
+      else if(a==='follow'){
+        state.followSystem=!state.followSystem;
+        if(state.followSystem) setOrientation(state.systemOrientation); else render();
+        showToast(state.followSystem?'已开启跟随系统方向':'已关闭跟随，当前为手动方向');
+      }
+      else if(a==='rotate') applySystemOrientation(state.systemOrientation==='portrait'?'landscape':'portrait');
+      else if(a==='lockrec'){
+        state.lockWhileRecording=!state.lockWhileRecording; render();
+        showToast(state.lockWhileRecording?'录制中将锁定方向':'录制中跟随系统方向');
+      }
+      else if(a==='grid'){ state.grid=!state.grid; render(); }
+      else if(a==='selftest') showToast('编码器自检：c2.qti.hevc.encoder · 1600×1200 横向母带待真机探测确认');
+      else if(a==='reset'){
+        Object.assign(state,{mode:'idle',orientation:'portrait',systemOrientation:'portrait',followSystem:true,lockWhileRecording:true,aspect:'4:3',mic:'usb',grid:false,seconds:0,filesOpen:false,selection:false});
+        state.selected.clear(); state.files=seed.map((f,i)=>({id:'f'+i,...f}));
+        device.classList.remove('landscape'); device.classList.add('portrait');
+        render(); showToast('原型已重置');
+      }
+      return;
+    }
+  });
+
+  $('#shutter').addEventListener('click',()=>{ state.mode==='recording'?stopRecord():startRecord(); });
+  $('#gridBtn').addEventListener('click',()=>{ state.grid=!state.grid; render(); });
+  $('#ratioBtn').addEventListener('click',()=>setAspect(state.aspect==='4:3'?'16:9':'4:3'));
+  $('#badge').addEventListener('click',()=>setAspect(state.aspect==='4:3'?'16:9':'4:3'));
+  $('#fileEntry').addEventListener('click',()=>openDialog('files'));
+  $('#manageBtn').addEventListener('click',()=>{ state.selection=!state.selection; state.selected.clear(); render(); });
+  $('#fileToggle').addEventListener('click',()=>{ state.filesOpen=!state.filesOpen; render(); });
+  $('#delBtn').addEventListener('click',()=>{
+    if(!state.selected.size){ showToast('还没有选中文件'); return; }
+    state.files=state.files.filter(f=>!state.selected.has(f.id));
+    state.selected.clear(); state.selection=false; render(); showToast('已删除所选文件');
+  });
+  viewfinder.addEventListener('click',e=>{
+    const r=viewfinder.getBoundingClientRect();
+    const x=clamp((e.clientX-r.left)/r.width*100,8,92), y=clamp((e.clientY-r.top)/r.height*100,10,90);
+    const f=$('#focus');
+    f.style.left=x+'%'; f.style.top=y+'%'; f.classList.add('show');
+    $('#ev').textContent='EV '+(((0.5-y/100)*2)>=0?'+':'')+((0.5-y/100)*2).toFixed(1);
+    clearTimeout(focusTimer); focusTimer=setTimeout(()=>f.classList.remove('show'),1800);
+  });
+
+  setInterval(()=>{
+    const d=new Date(); $('#clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes());
+    if(state.mode==='recording'){ state.seconds++; $('#timer').textContent=fmt(state.seconds); $('#sTime').textContent=fmt(state.seconds); }
+  },1000);
+  setInterval(levelTick,80);
+  render();
+
+  function readDeviceOrientation(){
+    if(window.screen && screen.orientation && screen.orientation.type)
+      return screen.orientation.type.indexOf('landscape')===0?'landscape':'portrait';
+    return window.innerWidth>window.innerHeight?'landscape':'portrait';
+  }
+  function onDeviceRotate(){ applySystemOrientation(readDeviceOrientation()); }
+  if(window.matchMedia){
+    const mq=window.matchMedia('(orientation: portrait)');
+    const onMq=e=>applySystemOrientation(e.matches?'portrait':'landscape');
+    if(mq.addEventListener) mq.addEventListener('change',onMq); else if(mq.addListener) mq.addListener(onMq);
+  }
+  if(window.screen && screen.orientation && screen.orientation.addEventListener)
+    screen.orientation.addEventListener('change',onDeviceRotate);
+})();
+</script>
+</body>
+</html>
