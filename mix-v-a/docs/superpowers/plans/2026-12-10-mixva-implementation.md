@@ -2701,3 +2701,355 @@ Expected: PASS（6 个用例）。
 git add android
 git commit -m "feat(m3): add cleanup orchestration and emitter port"
 ```
+
+## Chunk 4b: M3 发射器 SAF 实现 + 删除重试（S）
+
+### Task 17: SAF 发射器实现 + 删除重试消费（S）
+
+**Files:**
+- Create: `.../storage/SafEmitterRepository.kt`
+- Create: `.../domain/emitter/EmitterRetryUseCase.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/emitter/EmitterRetryUseCaseTest.kt`
+
+- [ ] **Step 1: 写失败测试（重试消费）**
+
+`EmitterRetryUseCaseTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.emitter
+
+import com.mixva.app.data.db.entity.PendingDeletionEntity
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class EmitterRetryUseCaseTest {
+    private class FakeStore : EmitterPendingStore {
+        val rows = mutableListOf(
+            PendingDeletionEntity(id = 1, recordId = null, target = "emitter", uri = "e/ok", createdAt = 1),
+            PendingDeletionEntity(id = 2, recordId = null, target = "emitter", uri = "e/bad", createdAt = 1)
+        )
+        val bumped = mutableSetOf<Long>()
+        override suspend fun pendingEmitter() = rows
+        override suspend fun deletePending(id: Long) { rows.removeAll { it.id == id } }
+        override suspend fun bumpAttempt(id: Long, error: String?) { bumped += id }
+    }
+
+    private class FakeEmitter : EmitterRepository {
+        override suspend fun list(treeUri: String) = emptyList<EmitterFile>()
+        override suspend fun delete(uri: String) = uri == "e/ok"
+        override suspend fun stats(treeUri: String) = EmitterStats(0, 0)
+    }
+
+    @Test fun `deletes reachable and bumps failures`() = runTest {
+        val store = FakeStore()
+        val n = EmitterRetryUseCase(store, FakeEmitter()).consume()
+        assertEquals(1, n)
+        assertEquals(listOf(2L), store.rows.map { it.id })
+        assertEquals(setOf(2L), store.bumped)
+    }
+}
+```
+
+- [ ] **Step 2: 运行确认失败**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.emitter.EmitterRetryUseCaseTest"`
+Expected: FAIL（类未定义）。
+
+- [ ] **Step 3: 实现重试消费与 SAF 仓储**
+
+`.../domain/emitter/EmitterRetryUseCase.kt`：
+
+```kotlin
+package com.mixva.app.domain.emitter
+
+import com.mixva.app.data.db.entity.PendingDeletionEntity
+
+interface EmitterPendingStore {
+    suspend fun pendingEmitter(): List<PendingDeletionEntity>
+    suspend fun deletePending(id: Long)
+    suspend fun bumpAttempt(id: Long, error: String?)
+}
+
+class EmitterRetryUseCase(
+    private val store: EmitterPendingStore,
+    private val emitter: EmitterRepository
+) {
+    /** 连接发射器时调用；返回成功补删条数。 */
+    suspend fun consume(): Int {
+        var ok = 0
+        store.pendingEmitter().forEach { p ->
+            if (emitter.delete(p.uri)) { store.deletePending(p.id); ok++ }
+            else store.bumpAttempt(p.id, "delete failed")
+        }
+        return ok
+    }
+}
+```
+
+`.../storage/SafEmitterRepository.kt`：
+
+```kotlin
+package com.mixva.app.storage
+
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import com.mixva.app.domain.emitter.EmitterFile
+import com.mixva.app.domain.emitter.EmitterRepository
+import com.mixva.app.domain.emitter.EmitterStats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class SafEmitterRepository(private val context: Context) : EmitterRepository {
+    override suspend fun list(treeUri: String): List<EmitterFile>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val root = DocumentFile.fromTreeUri(context, Uri.parse(treeUri)) ?: return@runCatching null
+            if (!root.isDirectory || !root.canRead()) return@runCatching null
+            val out = mutableListOf<EmitterFile>()
+            collect(root, out)
+            out
+        }.getOrNull()
+    }
+
+    override suspend fun delete(uri: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            DocumentFile.fromSingleUri(context, Uri.parse(uri))?.delete() == true
+        }.getOrDefault(false)
+    }
+
+    override suspend fun stats(treeUri: String): EmitterStats? =
+        list(treeUri)?.let { EmitterStats(it.size, it.sumOf { f -> f.sizeBytes }) }
+
+    private fun collect(dir: DocumentFile, out: MutableList<EmitterFile>) {
+        dir.listFiles().forEach { f ->
+            if (f.isDirectory) collect(f, out)
+            else out += EmitterFile(f.name ?: "", f.uri.toString(), f.length())
+        }
+    }
+}
+```
+
+> 卷可用空间用 `StorageStatsManager` 尽力获取，取不到仅显示已用（`stats` 已满足降级需求）。连接判定「可读且能列目录」由 `list != null` 表达；冷启动/进清理页/ON_RESUME 各检测一次，接入在 Chunk 4c 装配。
+
+- [ ] **Step 4: 运行通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.emitter.*"`
+Expected: PASS（1 个用例）。
+
+```bash
+git add android
+git commit -m "feat(m3): add saf emitter repository and delete retry consumer"
+```
+
+## Chunk 4c: M3 CleanupStore 实现 + CleanupWorker（验证 I/P）
+
+**Files（Modify/Create）：**
+- Modify: `.../data/db/RecordDao.kt`、`.../data/db/PendingDeletionDao.kt`、`.../data/db/MixVaDatabase.kt`
+- Create: `.../data/db/CleanupRunDao.kt`
+- Create: `.../data/repo/CleanupStoreImpl.kt`
+- Create: `.../worker/CleanupWorker.kt`
+- Test: `android/app/src/test/java/com/mixva/app/data/repo/CleanupStoreImplTest.kt`
+
+### Task 18: DAO 扩展 + CleanupStoreImpl + CleanupWorker
+
+- [ ] **Step 1: 扩展 DAO 与数据库**
+
+`RecordDao` 追加：
+
+```kotlin
+    @Query("SELECT * FROM records WHERE created_at < :cutoff AND save_state='saved'") suspend fun savedOlderThan(cutoff: Long): List<RecordEntity>
+    @Query("SELECT * FROM records WHERE created_at < :cutoff AND export_state='exported' AND save_state NOT IN ('saved','saving') AND local_uri IS NOT NULL") suspend fun exportedUnsavedOlderThan(cutoff: Long): List<RecordEntity>
+    @Query("SELECT * FROM records WHERE created_at < :cutoff AND export_state='failed' AND save_state='pending' AND local_uri_purged_at IS NULL") suspend fun draftsOlderThan(cutoff: Long): List<RecordEntity>
+    @Query("SELECT * FROM records WHERE source_uri=:uri LIMIT 1") suspend fun bySourceUri(uri: String): RecordEntity?
+    @Query("UPDATE records SET local_uri=NULL, local_uri_purged_at=:ts, export_state='failed', save_state='pending' WHERE id=:id") suspend fun purgeForCleanup(id: Long, ts: Long)
+    @Query("UPDATE records SET emitter_deleted_at=:ts, source_uri=NULL WHERE id=:id") suspend fun clearSourceUri(id: Long, ts: Long)
+    @Query("DELETE FROM records WHERE id IN (:ids)") suspend fun deleteByIds(ids: List<Long>)
+    @Query("UPDATE records SET export_progress=:p WHERE id=:id") suspend fun setExportProgress(id: Long, p: Int)
+    @Query("UPDATE records SET local_uri=:path, export_state='exported', export_progress=100 WHERE id=:id") suspend fun markExported(id: Long, path: String)
+    @Query("UPDATE records SET export_attempts=export_attempts+1 WHERE id=:id") suspend fun incExportAttempts(id: Long)
+```
+
+`PendingDeletionDao` 追加：
+
+```kotlin
+    @Query("SELECT * FROM pending_deletions WHERE target='private' AND record_id IN (:ids)") suspend fun privateFor(ids: List<Long>): List<PendingDeletionEntity>
+    @Query("SELECT * FROM pending_deletions WHERE target='private' AND record_id IS NULL") suspend fun orphanPrivate(): List<PendingDeletionEntity>
+    @Query("SELECT * FROM pending_deletions WHERE target=:t AND uri=:uri LIMIT 1") suspend fun byTargetUri(t: String, uri: String): PendingDeletionEntity?
+```
+
+`CleanupRunDao.kt`：
+
+```kotlin
+package com.mixva.app.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import com.mixva.app.data.db.entity.CleanupRunEntity
+
+@Dao
+interface CleanupRunDao {
+    @Insert suspend fun insert(r: CleanupRunEntity): Long
+    @Query("SELECT COUNT(*) FROM cleanup_runs") suspend fun count(): Int
+    @Query("DELETE FROM cleanup_runs WHERE id NOT IN (SELECT id FROM cleanup_runs ORDER BY id DESC LIMIT :keep)") suspend fun trim(keep: Int)
+}
+```
+
+`MixVaDatabase` 增加 `abstract fun cleanupRunDao(): CleanupRunDao`。
+
+> `withTransaction` 需 `androidx.room:room-ktx`，在 `app/build.gradle.kts` 补 `implementation("androidx.room:room-ktx:2.6.1")`。
+
+- [ ] **Step 2: 写失败测试**
+
+`CleanupStoreImplTest.kt`：
+
+```kotlin
+package com.mixva.app.data.repo
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.mixva.app.data.db.MixVaDatabase
+import com.mixva.app.data.db.entity.CleanupRunEntity
+import com.mixva.app.data.db.entity.RecordEntity
+import com.mixva.app.domain.cleanup.PendingInsert
+import kotlinx.coroutines.test.runTest
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class CleanupStoreImplTest {
+    private lateinit var db: MixVaDatabase
+    private lateinit var store: CleanupStoreImpl
+
+    @Before fun setUp() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(ctx, MixVaDatabase::class.java)
+            .addCallback(MixVaDatabase.CHECK_CALLBACK).allowMainThreadQueries().build()
+        store = CleanupStoreImpl(db)
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun rec(id: Long, createdAt: Long = 1) = RecordEntity(
+        id = id, fileName = "f$id.mp4", videoUri = "v$id", durationMs = 1000,
+        offsetMs = 0, exportState = "exported", saveState = "pending",
+        localUri = "/p/$id.mp4", createdAt = createdAt
+    )
+
+    @Test fun `applyDeletions deletes purges and dedups pending`() = runTest {
+        db.recordDao().insert(rec(1)); db.recordDao().insert(rec(2))
+        val ins = listOf(PendingInsert(null, "private", "/p/a"))
+        store.applyDeletions(setOf(1L), setOf(2L), ins, 100)
+        Assert.assertNull(db.recordDao().byId(1))
+        val r2 = db.recordDao().byId(2)!!
+        Assert.assertNull(r2.localUri)
+        Assert.assertEquals("failed", r2.exportState)
+        Assert.assertEquals("pending", r2.saveState)
+        Assert.assertEquals(100L, r2.localUriPurgedAt)
+        store.applyDeletions(emptySet(), emptySet(), ins, 200)
+        Assert.assertEquals(1, db.pendingDeletionDao().byTarget("private").size)
+    }
+
+    @Test fun `trim keeps newest`() = runTest {
+        repeat(3) { db.cleanupRunDao().insert(CleanupRunEntity(cutoffDays = 10, result = "ok", startedAt = it.toLong())) }
+        db.cleanupRunDao().trim(2)
+        Assert.assertEquals(2, db.cleanupRunDao().count())
+    }
+}
+```
+
+> `cleanup_runs` 裁剪由 `CleanupUseCase` 调用 `trimCleanupRuns(50)` 落地。
+
+- [ ] **Step 3: 实现 CleanupStoreImpl**
+
+`.../data/repo/CleanupStoreImpl.kt`：
+
+```kotlin
+package com.mixva.app.data.repo
+
+import androidx.room.withTransaction
+import com.mixva.app.data.db.MixVaDatabase
+import com.mixva.app.data.db.entity.CleanupRunEntity
+import com.mixva.app.data.db.entity.PendingDeletionEntity
+import com.mixva.app.data.db.entity.RecordEntity
+import com.mixva.app.domain.cleanup.CleanupStore
+import com.mixva.app.domain.cleanup.PendingInsert
+
+class CleanupStoreImpl(private val db: MixVaDatabase) : CleanupStore {
+    private val records = db.recordDao()
+    private val tags = db.tagDao()
+    private val pending = db.pendingDeletionDao()
+    private val runs = db.cleanupRunDao()
+
+    override suspend fun savedOlderThan(cutoff: Long) = records.savedOlderThan(cutoff)
+    override suspend fun exportedUnsavedOlderThan(cutoff: Long) = records.exportedUnsavedOlderThan(cutoff)
+    override suspend fun draftsOlderThan(cutoff: Long) = records.draftsOlderThan(cutoff)
+    override suspend fun pendingPrivateFor(recordIds: Set<Long>) =
+        if (recordIds.isEmpty()) emptyList() else pending.privateFor(recordIds.toList())
+    override suspend fun orphanPrivatePending() = pending.orphanPrivate()
+
+    override suspend fun applyDeletions(deleteIds: Set<Long>, purgeIds: Set<Long>, inserts: List<PendingInsert>, now: Long) {
+        db.withTransaction {
+            if (deleteIds.isNotEmpty()) records.deleteByIds(deleteIds.toList())
+            tags.deleteOrphans()
+            purgeIds.forEach { records.purgeForCleanup(it, now) }
+            inserts.forEach { p ->
+                if (pending.byTargetUri(p.target, p.uri) == null) {
+                    pending.insert(PendingDeletionEntity(recordId = p.recordId, target = p.target, uri = p.uri, createdAt = now))
+                }
+            }
+        }
+    }
+
+    override suspend fun pendingByTarget(target: String) = pending.byTarget(target)
+    override suspend fun deletePending(id: Long) = pending.delete(id)
+    override suspend fun logCleanup(run: CleanupRunEntity) { runs.insert(run) }
+    override suspend fun trimCleanupRuns(keep: Int) = runs.trim(keep)
+    override suspend fun recordIdBySourceUri(uri: String) = records.bySourceUri(uri)?.id
+    override suspend fun clearSourceUri(recordId: Long, now: Long) = records.clearSourceUri(recordId, now)
+}
+```
+
+- [ ] **Step 4: 实现 CleanupWorker**
+
+`.../worker/CleanupWorker.kt`：
+
+```kotlin
+package com.mixva.app.worker
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.mixva.app.MixVaApp
+
+class CleanupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val c = (applicationContext as MixVaApp).container
+        val days = inputData.getInt(KEY_DAYS, 10)
+        val uris = inputData.getStringArray(KEY_URIS)?.toSet() ?: emptySet()
+        return runCatching {
+            c.cleanupUseCase.run(days, System.currentTimeMillis(), uris)
+            Result.success()
+        }.getOrElse { Result.failure() }
+    }
+
+    companion object {
+        const val KEY_DAYS = "days"
+        const val KEY_URIS = "uris"
+        const val UNIQUE_NAME = "cleanup/run"
+    }
+}
+```
+
+- [ ] **Step 5: 运行通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.data.repo.CleanupStoreImplTest"`
+Expected: PASS。
+
+```bash
+git add android
+git commit -m "feat(m3): add cleanup store impl and worker"
+```
