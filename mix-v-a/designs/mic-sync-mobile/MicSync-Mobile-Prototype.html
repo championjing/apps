@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>内录音轨合成 · 移动端交互原型</title>
+<style>
+:root{
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+[hidden]{display:none!important}
+
+body[data-theme="a"]{
+  --stage:#E7E8E5; --bg:#F4F3F0; --surface:#FFFFFF; --surface-2:#FAF9F6;
+  --ink:#1B1E1D; --muted:#6C7370; --line:#E2E1DC;
+  --accent:#1E6B58; --accent-soft:#E3EFE9; --accent-ink:#FFFFFF;
+  --wave-ref:#B6BCB8; --wave-int:#1E6B58;
+  --radius:14px;
+}
+body[data-theme="b"]{
+  --stage:#0B0E10; --bg:#14181B; --surface:#1D2227; --surface-2:#171C20;
+  --ink:#EDF1EE; --muted:#8E989F; --line:#2C333A;
+  --accent:#74D3A9; --accent-soft:#1D342B; --accent-ink:#0E1512;
+  --wave-ref:#4E5A62; --wave-int:#74D3A9;
+  --radius:12px;
+}
+body[data-theme="c"]{
+  --stage:#E5E9F0; --bg:#F2F4F8; --surface:#FFFFFF; --surface-2:#F7F9FC;
+  --ink:#171A1F; --muted:#787F8A; --line:#E5E9F0;
+  --accent:#2B66E4; --accent-soft:#E7EEFF; --accent-ink:#FFFFFF;
+  --wave-ref:#C1C9D5; --wave-int:#2B66E4;
+  --radius:18px;
+}
+
+body{
+  font-family:var(--font);
+  color:var(--ink);
+  background:var(--stage);
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+button{font-family:inherit}
+
+/* ---------- 变体切换面板（设计控件，置于设备之外） ---------- */
+.variant-panel{
+  position:fixed;top:20px;right:20px;width:232px;
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.13);
+  z-index:60;overflow:hidden;
+}
+.vp-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.vp-head > span{font-size:12px;font-weight:600;letter-spacing:.02em}
+.vp-toggle{
+  width:30px;height:30px;border:1px solid var(--line);background:var(--surface-2);
+  border-radius:8px;cursor:pointer;color:var(--ink);font-size:15px;line-height:1;
+}
+.vp-toggle:hover{background:var(--accent-soft)}
+.vp-body{padding:8px}
+.vp-opt{
+  display:flex;gap:10px;align-items:flex-start;width:100%;min-height:58px;
+  padding:9px 10px;border:1px solid transparent;background:transparent;
+  border-radius:10px;text-align:left;cursor:pointer;color:var(--ink);
+}
+.vp-opt:hover{background:var(--surface-2)}
+.vp-opt.is-on{border-color:var(--accent);background:var(--accent-soft)}
+.vp-opt > b{
+  width:22px;height:22px;border-radius:6px;background:var(--surface-2);
+  display:grid;place-items:center;font-size:11px;flex:none;font-weight:600;
+}
+.vp-opt.is-on > b{background:var(--accent);color:var(--accent-ink)}
+.vp-opt strong{display:block;font-size:12px;font-weight:600;line-height:1.4}
+.vp-opt small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+.variant-panel.is-collapsed .vp-body{display:none}
+
+/* ---------- 舞台与设备外壳 ---------- */
+.stage{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--stage)}
+.device{
+  width:390px;height:844px;flex:none;
+  background:#0D1011;border-radius:52px;padding:10px;
+  box-shadow:0 34px 90px rgba(0,0,0,.30);
+  transform-origin:center center;
+}
+.screen{
+  width:100%;height:100%;background:var(--bg);border-radius:44px;
+  overflow:hidden;display:flex;flex-direction:column;position:relative;
+}
+.statusbar{
+  height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 26px;font-size:12px;font-weight:600;
+}
+.sb-right{display:flex;align-items:center;gap:6px}
+.sb-right svg{display:block}
+
+.appbar{
+  height:54px;flex:none;display:flex;align-items:center;gap:10px;
+  padding:0 14px;border-bottom:1px solid var(--line);
+}
+.appbar h1{font-size:16px;font-weight:600;margin:0;flex:1;letter-spacing:.01em}
+.icon-btn{
+  width:44px;height:44px;display:grid;place-items:center;background:none;border:0;
+  color:var(--ink);cursor:pointer;border-radius:12px;flex:none;
+}
+.icon-btn:hover{background:var(--surface-2)}
+.icon-btn.is-hidden{visibility:hidden}
+.appbar-spacer{width:44px;flex:none}
+
+.stepbar{
+  height:46px;flex:none;display:flex;align-items:center;justify-content:center;
+  padding:0 8px;border-bottom:1px solid var(--line);
+}
+.step{display:flex;align-items:center;gap:4px}
+.step .num{
+  width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line);
+  font-size:10px;display:grid;place-items:center;color:var(--muted);flex:none;
+}
+.step.is-on .num{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.step.is-done .num{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.step .lbl{font-size:9.5px;color:var(--muted);white-space:nowrap}
+.step.is-on .lbl{color:var(--ink);font-weight:600}
+.seg{width:12px;height:1px;background:var(--line);margin:0 4px;flex:none}
+.seg.is-done{background:var(--accent)}
+
+.view-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:22px 20px 10px}
+.view{display:none;padding-bottom:14px}
+.view.is-active{display:block;animation:rise .28s ease}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+.eyebrow{font-size:10.5px;letter-spacing:.16em;color:var(--muted);margin:0 0 10px}
+.page-title{font-size:25px;line-height:1.34;font-weight:650;margin:0 0 10px;letter-spacing:-.015em;text-wrap:pretty}
+.lede{font-size:13.5px;line-height:1.78;color:var(--muted);margin:0 0 22px;text-wrap:pretty}
+.section-label{font-size:12px;font-weight:600;margin:0 0 10px;letter-spacing:.01em}
+.hint{font-size:12px;line-height:1.72;color:var(--muted);margin:0;text-wrap:pretty}
+
+.card{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:16px;margin-bottom:12px;
+}
+.card.tight{padding:14px}
+.card.mt-6{margin-top:6px}
+
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- 首页 ---------- */
+.hero-mark{
+  width:52px;height:52px;border-radius:15px;background:var(--accent-soft);
+  display:grid;place-items:center;color:var(--accent);margin-bottom:20px;
+}
+.rec-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px}
+.rec-head .section-label{margin:0}
+.rec-count{font-size:10.5px;color:var(--muted)}
+.recent-row{
+  display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;
+  border:0;background:none;color:var(--ink);cursor:pointer;text-align:left;min-height:60px;
+}
+.recent-row .rthumb{
+  width:40px;height:40px;border-radius:9px;background:var(--surface-2);
+  border:1px solid var(--line);display:grid;place-items:center;flex:none;color:var(--muted);
+}
+.recent-row .rmeta{flex:1;min-width:0}
+.recent-row .rname{font-size:13px;font-weight:600;margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-row .rsub{font-size:11.5px;color:var(--muted);margin:0}
+.recent-row .rarrow{color:var(--muted);flex:none}
+.rec-item{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
+.rec-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 14px 12px}
+.tag-chip{
+  font-size:10.5px;padding:4px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--muted);
+  cursor:pointer;min-height:26px;display:inline-flex;align-items:center;
+}
+.tag-chip.is-on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.save-state{font-size:10.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.save-state.is-saved{color:var(--accent)}
+.rec-edit{padding:14px;border-top:1px solid var(--line);background:var(--surface-2)}
+.rec-edit .field-label{margin-bottom:9px}
+.chip-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.empty-tags{font-size:11px;color:var(--muted);line-height:1.6}
+.tag-add{display:flex;gap:8px}
+.tag-input{
+  flex:1;min-width:0;min-height:44px;padding:0 12px;
+  border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--ink);font-size:13px;font-family:var(--font);
+}
+.tag-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn-mini{
+  min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--accent);
+  background:var(--accent);color:var(--accent-ink);font-size:12.5px;font-weight:600;
+  cursor:pointer;white-space:nowrap;flex:none;
+}
+.foot-note{
+  margin-top:18px;padding:12px 14px;border:1px dashed var(--line);
+  border-radius:var(--radius);font-size:12px;line-height:1.7;color:var(--muted);
+}
+
+/* ---------- 视频卡 ---------- */
+.asset{
+  display:flex;gap:13px;align-items:flex-start;width:100%;
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:15px;margin-bottom:12px;
+  cursor:pointer;text-align:left;color:var(--ink);min-height:88px;
+  transition:border-color .2s,background .2s;
+}
+.asset:hover{border-color:var(--accent)}
+.asset.is-ready{border-color:var(--accent);background:var(--accent-soft)}
+.asset .thumb{
+  width:46px;height:46px;border-radius:11px;background:var(--surface-2);
+  border:1px solid var(--line);display:grid;place-items:center;flex:none;color:var(--muted);
+}
+.asset.is-ready .thumb{background:var(--surface);color:var(--accent);border-color:var(--accent)}
+.asset .meta{flex:1;min-width:0}
+.asset .k{font-size:11.5px;color:var(--muted);margin:0 0 4px}
+.asset .v{font-size:13.5px;font-weight:600;margin:0;line-height:1.4;word-break:break-all}
+.asset .sub{font-size:11.5px;color:var(--muted);margin:5px 0 0;line-height:1.6}
+.badge{
+  font-size:10.5px;padding:4px 8px;border-radius:6px;background:var(--surface-2);
+  border:1px solid var(--line);color:var(--muted);white-space:nowrap;flex:none;align-self:center;
+}
+.badge.is-ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+/* ---------- 自动匹配 ---------- */
+.match-base{
+  display:flex;align-items:center;gap:11px;padding:12px 14px;
+  border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface-2);margin-bottom:14px;
+}
+.match-base > svg{color:var(--accent);flex:none}
+.match-base .mlabel{font-size:10.5px;color:var(--muted);margin:0 0 3px}
+.match-base .mvalue{font-size:13px;font-weight:600;margin:0;letter-spacing:.01em}
+.match-note{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:11.5px;font-weight:600;margin:16px 0 10px;
+}
+.match-note span:last-child{font-size:10.5px;color:var(--muted);font-weight:400}
+.cand{
+  display:flex;gap:11px;align-items:center;width:100%;
+  padding:13px 14px;margin-bottom:10px;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);
+  cursor:pointer;text-align:left;color:var(--ink);min-height:74px;
+  transition:border-color .2s,background .2s;animation:rise .32s ease both;
+}
+.cand:nth-child(1){animation-delay:.02s}
+.cand:nth-child(2){animation-delay:.09s}
+.cand:nth-child(3){animation-delay:.16s}
+.cand:hover{border-color:var(--accent)}
+.cand.is-picked{border-color:var(--accent);background:var(--accent-soft)}
+.cmark{
+  width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line);
+  flex:none;position:relative;background:var(--surface-2);
+}
+.cand.is-picked .cmark{border-color:var(--accent);background:var(--accent)}
+.cand.is-picked .cmark::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent-ink)}
+.cmeta{flex:1;min-width:0}
+.cfile{display:block;font-size:11.5px;font-weight:600;margin:0 0 5px;word-break:break-all;line-height:1.4}
+.csub{display:block;font-size:11px;color:var(--muted);margin:0;line-height:1.5}
+.cmatch{font-size:13px;font-weight:650;color:var(--accent);flex:none;align-self:center}
+.cand:not(.is-picked) .cmatch{color:var(--muted)}
+#candWrap > .hint{margin-top:4px}
+
+/* ---------- 波形对齐 ---------- */
+.status-line{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.status-dot.is-busy{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.status-line > span:nth-child(2){font-size:13px;font-weight:600;flex:1}
+.status-line > .mono{font-size:12px;color:var(--muted)}
+.progress-track{height:4px;border-radius:4px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.progress-fill{height:100%;width:0%;background:var(--accent);transition:width .1s linear}
+.card .hint{margin-top:12px}
+
+.wave-stack{margin:18px 0 14px}
+.wave-block{margin-bottom:14px}
+.wave-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.wave-head .name{font-size:12px;font-weight:600}
+.wave-head .fmt{font-size:10.5px;color:var(--muted);max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+canvas.wave{display:block;width:100%;height:78px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line)}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);padding:6px 2px 0}
+
+.result-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.result-head > span{font-size:12px;color:var(--muted)}
+.result-head strong{font-size:22px;font-weight:650;color:var(--accent);letter-spacing:-.02em}
+.result-break{font-size:11.5px;color:var(--muted);margin:0 0 14px;line-height:1.6}
+.conf-line{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:7px}
+.conf-track{height:4px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.conf-fill{height:100%;width:96%;background:var(--accent)}
+
+.listen{
+  display:flex;align-items:center;gap:12px;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px;
+}
+.listen-btn{
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--line);
+  background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;
+  cursor:pointer;flex:none;
+}
+.listen-main{flex:1;min-width:0}
+.listen-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.listen-top span{font-size:12px;font-weight:600}
+.listen-top em{font-size:10.5px;color:var(--muted);font-style:normal}
+.listen-track{height:3px;border-radius:3px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.listen-fill{height:100%;width:0%;background:var(--accent)}
+
+/* ---------- 导出设置 ---------- */
+.field-label{font-size:11.5px;color:var(--muted);margin:0 0 7px}
+.text-input{
+  width:100%;min-height:48px;padding:0 13px;border:1px solid var(--line);
+  border-radius:10px;background:var(--surface-2);color:var(--ink);
+  font-size:13px;font-family:var(--mono);
+}
+.text-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.opt-row{
+  display:flex;align-items:center;gap:12px;min-height:52px;
+  padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;
+}
+.opt-row:last-child{border-bottom:0}
+.opt-row input[type="radio"],.opt-row input[type="checkbox"]{
+  appearance:none;width:20px;height:20px;border:1.5px solid var(--line);
+  border-radius:50%;background:var(--surface-2);flex:none;cursor:pointer;position:relative;
+}
+.opt-row input[type="checkbox"]{border-radius:6px}
+.opt-row input:checked{border-color:var(--accent);background:var(--accent)}
+.opt-row input:checked::after{
+  content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent-ink);
+}
+.opt-row input[type="checkbox"]:checked::after{border-radius:2px;inset:4px}
+.opt-row .otext{flex:1;min-width:0}
+.opt-row .otitle{font-size:13px;font-weight:600;margin:0 0 3px}
+.opt-row .osub{font-size:11.5px;color:var(--muted);margin:0;line-height:1.55}
+.summary{display:flex;justify-content:space-between;font-size:12px;margin:0;padding:2px 0}
+.summary + .summary{margin-top:9px}
+.summary span{color:var(--muted)}
+.summary strong{font-weight:600;max-width:64%;text-align:right;word-break:break-all;line-height:1.5}
+
+/* ---------- 完成页 ---------- */
+.done-card{text-align:center;padding:26px 18px 22px}
+.done-icon{
+  width:54px;height:54px;border-radius:50%;background:var(--accent-soft);
+  color:var(--accent);display:grid;place-items:center;margin:0 auto 16px;
+}
+.done-card h2{font-size:19px;font-weight:650;margin:0 0 8px}
+.done-card p{font-size:12.5px;line-height:1.75;color:var(--muted);margin:0}
+.frame-preview{
+  width:100%;height:172px;border-radius:var(--radius);overflow:hidden;
+  border:1px solid var(--line);margin:18px 0 14px;background:var(--surface-2);
+  position:relative;
+}
+.frame-preview svg{display:block;width:100%;height:100%}
+.frame-time{
+  position:absolute;right:10px;bottom:10px;font-size:10.5px;
+  background:rgba(0,0,0,.62);color:#fff;padding:4px 7px;border-radius:5px;
+}
+.file-line{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:6px}
+.file-line .fname{font-size:12.5px;font-weight:600;word-break:break-all;text-align:left}
+.file-line .fsize{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.done-src{font-size:11px;text-align:left;margin:10px 0 0;word-break:break-all;line-height:1.6}
+.save-note{
+  display:flex;gap:9px;align-items:center;padding:11px 13px;margin-bottom:12px;
+  border:1px solid var(--accent);border-radius:var(--radius);
+  background:var(--accent-soft);font-size:12px;line-height:1.6;color:var(--ink);
+}
+.save-note svg{color:var(--accent);flex:none}
+.text-link{
+  display:block;width:100%;margin-top:14px;min-height:44px;background:none;border:0;
+  color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;
+}
+
+/* ---------- 底部操作条 ---------- */
+.actionbar{
+  flex:none;padding:12px 20px 20px;border-top:1px solid var(--line);
+  background:var(--surface);display:flex;flex-direction:column;gap:10px;
+}
+.actionbar > [data-view]{display:none}
+.actionbar > [data-view].is-on{display:block}
+.bar-row{display:flex;gap:10px}
+.bar-row .btn{flex:1;width:auto}
+.btn{
+  min-height:50px;border-radius:12px;border:1px solid transparent;
+  font-size:15px;font-weight:600;padding:0 18px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;transition:transform .1s,opacity .2s;
+}
+.btn:active{transform:scale(.985)}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-primary:disabled{opacity:.38;cursor:not-allowed}
+.btn-ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+
+/* ---------- 导出进度覆盖层 ---------- */
+.overlay{position:absolute;inset:0;background:var(--bg);z-index:20;display:grid;place-items:center;padding:28px}
+.overlay-card{text-align:center;width:100%}
+.ring-wrap{position:relative;width:120px;height:120px;margin:0 auto 22px}
+.ring{display:block}
+.ring-bg{fill:none;stroke:var(--line);stroke-width:6}
+.ring-fg{
+  fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:60px 60px;
+  stroke-dasharray:326.73;stroke-dashoffset:326.73;
+}
+.ring-num{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:22px;font-weight:650;color:var(--accent);
+}
+.overlay-card strong{font-size:15px;font-weight:600;display:block;margin-bottom:8px}
+.overlay-card .hint{font-size:12px}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(10px);
+  background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;
+  font-size:12.5px;line-height:1.5;z-index:80;opacity:0;pointer-events:none;
+  transition:opacity .24s,transform .24s;max-width:78vw;text-align:center;
+}
+.toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (max-width:600px){
+  .stage{padding:0;min-height:100dvh}
+  .device{width:100%;height:100dvh;border-radius:0;padding:0;box-shadow:none;background:var(--bg)}
+  .screen{border-radius:0}
+  .statusbar{display:none}
+  .variant-panel{top:auto;bottom:12px;right:12px;width:auto;max-width:calc(100vw - 24px);border-radius:12px}
+  .vp-head{border-bottom:0;padding:8px 10px}
+  .vp-body{padding:6px}
+  .actionbar{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+</style>
+</head>
+<body data-theme="a">
+
+<div class="variant-panel" id="variantPanel">
+  <div class="vp-head">
+    <span>视觉方向</span>
+    <button class="vp-toggle" id="vpToggle" type="button" aria-label="收起或展开面板">−</button>
+  </div>
+  <div class="vp-body" id="vpBody">
+    <button class="vp-opt is-on" data-theme="a" type="button">
+      <b>A</b>
+      <span><strong>纸白 · 克制</strong><small>暖白底、单一深青，留白优先</small></span>
+    </button>
+    <button class="vp-opt" data-theme="b" type="button">
+      <b>B</b>
+      <span><strong>暗房 · 波形</strong><small>深色工作台，波形对比更清楚</small></span>
+    </button>
+    <button class="vp-opt" data-theme="c" type="button">
+      <b>C</b>
+      <span><strong>系统 · 原生</strong><small>接近 HyperOS 的浅色卡片</small></span>
+    </button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="device" id="device">
+    <div class="screen">
+
+      <div class="statusbar">
+        <span class="mono">10:20</span>
+        <span class="sb-right">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="4.5" y="6" width="3" height="6" rx="1"></rect><rect x="9" y="3" width="3" height="9" rx="1"></rect><rect x="13.5" y="0" width="3" height="12" rx="1"></rect></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 4.2a9 9 0 0 1 14 0"></path><path d="M3.5 6.8a5.4 5.4 0 0 1 9 0"></path><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"></circle></svg>
+          <svg width="24" height="12" viewBox="0 0 24 12" fill="none" aria-hidden="true"><rect x="0.6" y="0.6" width="20" height="10.8" rx="2.6" stroke="currentColor" stroke-width="1.2"></rect><rect x="2.4" y="2.4" width="14.4" height="7.2" rx="1.4" fill="currentColor"></rect><path d="M22 4v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+        </span>
+      </div>
+
+      <div class="appbar">
+        <button class="icon-btn is-hidden" id="backBtn" type="button" aria-label="返回">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 6 10l6 6"></path></svg>
+        </button>
+        <h1 id="appTitle">内录音轨合成</h1>
+        <div class="appbar-spacer"></div>
+      </div>
+
+      <div class="stepbar" id="stepbar" hidden>
+        <div class="step" data-step="1"><span class="num">1</span><span class="lbl">视频</span></div>
+        <div class="seg" data-seg="1"></div>
+        <div class="step" data-step="2"><span class="num">2</span><span class="lbl">匹配</span></div>
+        <div class="seg" data-seg="2"></div>
+        <div class="step" data-step="3"><span class="num">3</span><span class="lbl">对齐</span></div>
+        <div class="seg" data-seg="3"></div>
+        <div class="step" data-step="4"><span class="num">4</span><span class="lbl">导出</span></div>
+        <div class="seg" data-seg="4"></div>
+        <div class="step" data-step="5"><span class="num">5</span><span class="lbl">完成</span></div>
+      </div>
+
+      <main class="view-scroll" id="viewScroll">
+
+        <!-- 1 首页 -->
+        <section class="view is-active" data-view="home">
+          <div class="hero-mark">
+            <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 13h2.4M6 8.5v9M9.4 5v16M12.8 9.5v7M16.2 6.5v13M19.6 10v6M23 12.5v1"></path></svg>
+          </div>
+          <p class="eyebrow">DJI MIC MINI 2S · 内录</p>
+          <h2 class="page-title">把内录音轨<br>换进视频里</h2>
+          <p class="lede">发射端内录的声音更干净。对齐两条音轨的时间差之后，用内录替换手机视频的原声，画面编码保持原样。</p>
+
+          <div class="rec-head"><span class="section-label">合成记录</span><span class="rec-count mono" id="recCount">0 条</span></div>
+          <div id="recordList"></div>
+
+          <div class="foot-note">文件名带录制时间戳，选一条视频就能自动找到对应那段。合成结果记在本地，保存到相册后本机不留副本。</div>
+        </section>
+
+        <!-- 2 选择视频 -->
+        <section class="view" data-view="import">
+          <p class="eyebrow">STEP 01</p>
+          <h2 class="page-title">选择视频</h2>
+          <p class="lede">在相册里点一条视频，内录音轨由文件名时间戳自动配对。</p>
+
+          <div class="asset" id="asset-video" data-act="pickVideo" role="button" tabindex="0">
+            <div class="thumb">
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="13.5" height="13" rx="2.5"></rect><path d="M15.5 9.2 20 7v8l-4.5-2.2z"></path></svg>
+            </div>
+            <div class="meta">
+              <p class="k">原视频 · 小米 15 拍摄</p>
+              <p class="v" data-state="empty">从相册选择视频</p>
+              <p class="v mono" data-state="ready" hidden>VID_20261210_093045.mp4</p>
+              <p class="sub" data-state="empty">MP4 / MOV，画面原样保留</p>
+              <p class="sub mono" data-state="ready" hidden>04:32 · H.265 / AAC · 328 MB</p>
+            </div>
+            <span class="badge" data-state="empty">待选择</span>
+            <span class="badge is-ok" data-state="ready" hidden>已选择</span>
+          </div>
+
+          <div class="card tight mt-6">
+            <p class="hint">VID_20261210_093045.mp4 这类名字里带拍摄时刻，匹配会把它当基准时间。内录 WAV 放在本机就行，不用手动选。</p>
+          </div>
+        </section>
+
+        <!-- 3 自动匹配 -->
+        <section class="view" data-view="match">
+          <p class="eyebrow">STEP 02</p>
+          <h2 class="page-title">自动匹配</h2>
+          <p class="lede">用视频文件名里的时间戳，在本机内录目录里找同一场录音。</p>
+
+          <div class="match-base">
+            <svg width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"></circle><path d="M10 5.8V10l2.8 1.8"></path></svg>
+            <div>
+              <p class="mlabel">基准时间 · 来自视频文件名</p>
+              <p class="mvalue mono">2026-12-10 09:30:45</p>
+            </div>
+          </div>
+
+          <div class="card" id="matchStatus">
+            <div class="status-line">
+              <span class="status-dot is-busy" id="matchDot"></span>
+              <span id="matchText">正在扫描本机内录目录</span>
+              <span class="mono" id="matchPct">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="matchFill"></div></div>
+            <p class="hint" id="matchHint">读取每条 WAV 文件名里的时间戳，按与基准时间的接近程度排序</p>
+          </div>
+
+          <div id="candWrap" hidden>
+            <div class="match-note"><span>找到 3 条候选</span><span class="mono">按时间接近度排序</span></div>
+            <div class="cand-list">
+              <div class="cand is-picked" data-act="pickCand" data-file="DJI_20261210_093033.WAV" data-gap="12" data-fine="0.486" data-match="98" data-conf="96" role="button" tabindex="0">
+                <span class="cmark"></span>
+                <span class="cmeta">
+                  <span class="cfile mono">DJI_20261210_093033.WAV</span>
+                  <span class="csub">09:30:33 · 比视频早 12 秒</span>
+                </span>
+                <span class="cmatch mono">98%</span>
+              </div>
+              <div class="cand" data-act="pickCand" data-file="DJI_20261210_093011.WAV" data-gap="34" data-fine="0.132" data-match="64" data-conf="82" role="button" tabindex="0">
+                <span class="cmark"></span>
+                <span class="cmeta">
+                  <span class="cfile mono">DJI_20261210_093011.WAV</span>
+                  <span class="csub">09:30:11 · 比视频早 34 秒</span>
+                </span>
+                <span class="cmatch mono">64%</span>
+              </div>
+              <div class="cand" data-act="pickCand" data-file="DJI_20261210_092950.WAV" data-gap="55" data-fine="0.118" data-match="31" data-conf="61" role="button" tabindex="0">
+                <span class="cmark"></span>
+                <span class="cmeta">
+                  <span class="cfile mono">DJI_20261210_092950.WAV</span>
+                  <span class="csub">09:29:50 · 比视频早 55 秒</span>
+                </span>
+                <span class="cmatch mono">31%</span>
+              </div>
+            </div>
+            <p class="hint">点任意一条可以改选。改选后，对齐页的偏移量和置信度会跟着变。</p>
+          </div>
+        </section>
+
+        <!-- 4 波形对齐 -->
+        <section class="view" data-view="align">
+          <p class="eyebrow">STEP 03</p>
+          <h2 class="page-title">波形对齐</h2>
+          <p class="lede" id="alignLede">已匹配 DJI_20261210_093033.WAV。文件名给出 12 秒粗偏移，波形比对把它精修到毫秒。</p>
+
+          <div class="card" id="alignStatus">
+            <div class="status-line">
+              <span class="status-dot is-busy" id="statusDot"></span>
+              <span id="statusText">正在比对两条音轨</span>
+              <span class="mono" id="statusPct">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="alignFill"></div></div>
+            <p class="hint" id="statusHint">窗口显示开头 60 秒，下方内录音轨当前还带着时间差</p>
+          </div>
+
+          <div class="wave-stack">
+            <div class="wave-block">
+              <div class="wave-head"><span class="name">视频原声 · 参考轨</span><span class="fmt mono">AAC 48 kHz</span></div>
+              <canvas class="wave" id="waveRef"></canvas>
+            </div>
+            <div class="wave-block">
+              <div class="wave-head"><span class="name">发射端内录</span><span class="fmt mono" id="waveIntFmt">DJI_20261210_093033.WAV</span></div>
+              <canvas class="wave" id="waveInt"></canvas>
+            </div>
+            <div class="axis mono"><span>0 s</span><span>15 s</span><span>30 s</span><span>45 s</span><span>60 s</span></div>
+          </div>
+
+          <div class="card" id="alignResult" hidden>
+            <div class="result-head"><span>检测到的偏移</span><strong class="mono" id="resultOffset">+12.486 s</strong></div>
+            <p class="result-break mono" id="resultBreakdown">文件名时间差 12 s · 波形精修 +0.486 s</p>
+            <div class="conf-line"><span>匹配置信度</span><span class="mono" id="resultConf">96%</span></div>
+            <div class="conf-track"><div class="conf-fill" id="confFill"></div></div>
+            <p class="hint" id="resultHint">发射端比手机早开始录制 12.486 秒。内录音轨开头裁掉这一段，之后与画面同步。</p>
+          </div>
+
+          <div class="listen" id="listenBar" hidden>
+            <button class="listen-btn" id="listenBtn" data-act="listen" type="button" aria-label="试听">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.6 13 8l-9 5.4z"></path></svg>
+            </button>
+            <div class="listen-main">
+              <div class="listen-top"><span>试听对齐片段</span><em class="mono" id="listenTime">00:00 / 01:00</em></div>
+              <div class="listen-track"><div class="listen-fill" id="listenFill"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5 导出设置 -->
+        <section class="view" data-view="export">
+          <p class="eyebrow">STEP 04</p>
+          <h2 class="page-title">导出设置</h2>
+          <p class="lede">原视频会保留，合成结果另存为一个新文件。</p>
+
+          <div class="card">
+            <p class="field-label">文件名</p>
+            <input class="text-input" id="fileNameInput" type="text" value="VID_20261210_093045_内录合成.mp4" spellcheck="false">
+          </div>
+
+          <div class="card">
+            <p class="field-label">视频</p>
+            <label class="opt-row">
+              <input type="checkbox" id="keepVideo" checked>
+              <span class="otext">
+                <span class="otitle">直接复制视频流</span>
+                <span class="osub">画面不重新编码，画质和帧率不变，导出也更快</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="card">
+            <p class="field-label">内录音轨写入格式</p>
+            <label class="opt-row">
+              <input type="radio" name="codec" value="aac" checked>
+              <span class="otext">
+                <span class="otitle">AAC 320 kb/s</span>
+                <span class="osub">体积小，手机相册和社交平台都兼容</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="card">
+            <div class="summary"><span>输出时长</span><strong class="mono">04:32</strong></div>
+            <div class="summary"><span>预计大小</span><strong class="mono">约 331 MB</strong></div>
+            <div class="summary"><span>内录音轨</span><strong class="mono" id="exportAudio">DJI_20261210_093033.WAV</strong></div>
+            <div class="summary"><span>裁掉的内录开头</span><strong class="mono" id="exportTrim">12.486 s</strong></div>
+          </div>
+        </section>
+
+        <!-- 6 完成 -->
+        <section class="view" data-view="done">
+          <div class="card done-card">
+            <div class="done-icon">
+              <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13.5 5.2 5.2L21 8"></path></svg>
+            </div>
+            <h2>新视频已生成</h2>
+            <p>声音来自发射端内录，画面还是原来那一帧没动。</p>
+
+            <div class="frame-preview">
+              <svg viewBox="0 0 320 172" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect x="0" y="0" width="320" height="172" fill="#D8DCD6"></rect>
+                <rect x="0" y="0" width="320" height="86" fill="#C7CFCA"></rect>
+                <circle cx="252" cy="40" r="20" fill="#EBE6D8"></circle>
+                <path d="M0 96 L64 66 L118 96 L176 58 L236 98 L320 72 L320 172 L0 172 Z" fill="#9AA9A0"></path>
+                <path d="M0 124 L86 104 L150 126 L226 100 L320 128 L320 172 L0 172 Z" fill="#7D8F86"></path>
+                <rect x="0" y="150" width="320" height="22" fill="#5E6F67"></rect>
+                <path d="M28 150 v-26 M28 130 q-10 -8 -2 -18 M28 130 q10 -8 2 -18" stroke="#4C5C55" stroke-width="2.4" fill="none"></path>
+                <g stroke="#2C3B36" stroke-width="1.6" opacity=".55">
+                  <path d="M120 122 v-16 M132 122 v-26 M144 122 v-11 M156 122 v-22 M168 122 v-14 M180 122 v-28 M192 122 v-12 M204 122 v-20 M216 122 v-9"></path>
+                </g>
+              </svg>
+              <span class="frame-time mono">04:32</span>
+            </div>
+
+            <div class="file-line">
+              <span class="fname mono" id="doneName">VID_20261210_093045_内录合成.mp4</span>
+            </div>
+            <div class="file-line">
+              <span class="hint">H.265 视频 + 内录音轨</span>
+              <span class="fsize mono" id="doneSize">331 MB</span>
+            </div>
+            <p class="hint mono done-src" id="doneAudio">DJI_20261210_093033.WAV</p>
+          </div>
+
+          <div class="card">
+            <p class="field-label">给这条视频加标签</p>
+            <div class="chip-row" id="doneTagChips"></div>
+            <div class="tag-add">
+              <input class="tag-input" id="doneTagInput" type="text" placeholder="新标签名称" spellcheck="false">
+              <button class="btn-mini" data-act="addTagFromDone" type="button">添加</button>
+            </div>
+            <p class="hint">已有标签可以直接点选，也可以现场新建一个。</p>
+          </div>
+
+          <div class="save-note" id="saveNote" hidden>
+            <svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6.8"></circle><path d="m5.6 8.6 2 2 3.8-4"></path></svg>
+            <span>本地副本已清理，相册里只保留这一份</span>
+          </div>
+
+          <button class="text-link" data-act="again" type="button">再合成一条</button>
+        </section>
+
+      </main>
+
+      <div class="actionbar" id="actionbar">
+        <button class="btn btn-primary" data-view="home" data-act="start" type="button">开始合成</button>
+        <button class="btn btn-primary" data-view="import" data-act="scan" id="btnScan" type="button" disabled>扫描并匹配内录音轨</button>
+        <button class="btn btn-primary" data-view="match" data-act="toAlign" id="btnToAlign" type="button" disabled>用这一条继续</button>
+        <button class="btn btn-primary" data-view="align" data-act="toExport" id="btnToExport" type="button" disabled>下一步：导出设置</button>
+        <button class="btn btn-primary" data-view="export" data-act="doExport" type="button">生成新视频</button>
+        <div class="bar-row" data-view="done">
+          <button class="btn btn-primary" data-act="save" id="btnSave" type="button">保存到相册</button>
+          <button class="btn btn-ghost" data-act="share" type="button">分享</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="exportOverlay" hidden>
+        <div class="overlay-card">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+              <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+              <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="52"></circle>
+            </svg>
+            <span class="ring-num mono" id="ringNum">0%</span>
+          </div>
+          <strong id="exportStage">正在复制视频流</strong>
+          <p class="hint">画面保持原始编码，只写入对齐后的内录音轨</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var $  = function(s, r){ return (r || document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var TOTAL_SEC  = 180;
+  var WINDOW_SEC = 60;
+  var PTS        = 1200;
+  var WINDOW_PTS = Math.round(PTS * WINDOW_SEC / TOTAL_SEC);
+  var RING_LEN   = 326.73;
+  var DEFAULT_FILE = "DJI_20261210_093033.WAV";
+  var DB_KEY = "mixva.records.v1";
+
+  var ICON_VIDEO = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="3" width="15" height="12" rx="2"></rect><path d="M7 7.2 11.5 9 7 10.8z" fill="currentColor" stroke="none"></path></svg>';
+  var ICON_CHEVRON = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m3 5 4 4 4-4"></path></svg>';
+
+  var state = {
+    view: "home",
+    theme: "a",
+    video: false,
+    matching: false,
+    matchDone: false,
+    matchProgress: 0,
+    chosenFile: DEFAULT_FILE,
+    gapSec: 12,
+    fineSec: 0.486,
+    conf: 96,
+    analyzing: false,
+    aligned: false,
+    alignProgress: 0,
+    waveShift: 0,
+    playing: false,
+    playT: 0,
+    exporting: false,
+    keepVideo: true,
+    filename: "VID_20261210_093045_内录合成.mp4",
+    currentRecordId: null
+  };
+
+  var TITLE = { home:"内录音轨合成", import:"选择视频", match:"自动匹配", align:"波形对齐", export:"导出设置", done:"完成" };
+  var STEP  = { home:0, import:1, match:2, align:3, export:4, done:5 };
+  var PREV  = { import:"home", match:"import", align:"match", export:"align", done:"home" };
+
+  var db = { tags:[], records:[] };
+  var openRecordId = null;
+
+  function currentOffsetSec(){ return state.gapSec + state.fineSec; }
+  function currentOffsetPts(){ return Math.round(PTS * currentOffsetSec() / TOTAL_SEC); }
+
+  /* ---------- 本地记录层（原型用 localStorage 持久化，表语义见技术实验方案文档） ---------- */
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function loadDB(){
+    try{
+      var raw = window.localStorage.getItem(DB_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.tags) && Array.isArray(parsed.records)){
+          parsed.records.forEach(function(r){ if(!Array.isArray(r.tags)){ r.tags = []; } });
+          db = parsed;
+          return;
+        }
+      }
+    }catch(e){}
+    db = {
+      tags:["口播","产品演示","户外","待剪辑"],
+      records:[
+        { id:"r1", file:"VID_20261208_204115_内录合成.mp4", duration:"03:18", offset:"8.204 s", created:"昨天 20:41", tags:["口播","待剪辑"], saved:true },
+        { id:"r2", file:"VID_20261206_151208_内录合成.mp4", duration:"06:02", offset:"21.760 s", created:"12 月 6 日 15:12", tags:["产品演示"], saved:true }
+      ]
+    };
+    saveDB();
+  }
+  function saveDB(){
+    try{ window.localStorage.setItem(DB_KEY, JSON.stringify(db)); }catch(e){}
+  }
+  function nextId(){ return "r" + Date.now().toString(36); }
+  function findRecord(id){
+    for(var i = 0; i < db.records.length; i++){ if(db.records[i].id === id){ return db.records[i]; } }
+    return null;
+  }
+  function tagChipsFor(record, act){
+    if(!db.tags.length){ return '<span class="empty-tags">还没有标签，先建一个</span>'; }
+    return db.tags.map(function(t){
+      var on = record.tags.indexOf(t) >= 0;
+      return '<span class="tag-chip' + (on ? " is-on" : "") + '" data-act="' + act + '" data-id="' + record.id + '" data-tag="' + esc(t) + '" role="button" tabindex="0">' + esc(t) + "</span>";
+    }).join("");
+  }
+  function renderRecords(){
+    var html = "";
+    db.records.slice().reverse().forEach(function(r){
+      var chips = r.tags.length
+        ? r.tags.map(function(t){ return '<span class="tag-chip is-on">' + esc(t) + "</span>"; }).join("")
+        : '<span class="empty-tags">还没有标签</span>';
+      var saved = r.saved
+        ? '<span class="save-state is-saved">已保存到相册</span>'
+        : '<span class="save-state">待保存</span>';
+      html += '<div class="rec-item">' +
+        '<button class="recent-row" data-act="toggleRecord" data-id="' + r.id + '" type="button">' +
+          '<span class="rthumb">' + ICON_VIDEO + "</span>" +
+          '<span class="rmeta"><span class="rname">' + esc(r.file) + "</span>" +
+          '<span class="rsub">' + esc(r.duration) + " · 偏移 " + esc(r.offset) + " · " + esc(r.created) + "</span></span>" +
+          '<span class="rarrow">' + ICON_CHEVRON + "</span>" +
+        "</button>" +
+        '<div class="rec-tags">' + chips + saved + "</div>" +
+        '<div class="rec-edit" data-edit="' + r.id + '"' + (openRecordId === r.id ? "" : " hidden") + ">" +
+          '<p class="field-label">编辑标签</p>' +
+          '<div class="chip-row">' + tagChipsFor(r, "toggleRecordTag") + "</div>" +
+          '<div class="tag-add">' +
+            '<input class="tag-input" data-input="' + r.id + '" type="text" placeholder="新标签名称" spellcheck="false">' +
+            '<button class="btn-mini" data-act="addTagFromRecord" data-id="' + r.id + '" type="button">添加</button>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+    });
+    $("#recordList").innerHTML = html;
+    $("#recCount").textContent = db.records.length + " 条";
+  }
+  function renderDoneTags(){
+    var r = findRecord(state.currentRecordId);
+    if(!r){
+      $("#doneTagChips").innerHTML = '<span class="empty-tags">先合成一条视频，再给它加标签</span>';
+      return;
+    }
+    $("#doneTagChips").innerHTML = tagChipsFor(r, "toggleDoneTag");
+  }
+  function addTag(name, recordId){
+    var t = String(name || "").trim();
+    if(!t){ showToast("先写个标签名"); return; }
+    if(db.tags.indexOf(t) < 0){ db.tags.push(t); }
+    if(recordId){
+      var r = findRecord(recordId);
+      if(r && r.tags.indexOf(t) < 0){ r.tags.push(t); }
+    }
+    saveDB();
+    renderRecords();
+    renderDoneTags();
+    showToast("已添加标签 " + t);
+  }
+  function toggleTag(recordId, tag){
+    var r = findRecord(recordId);
+    if(!r){ return; }
+    var i = r.tags.indexOf(tag);
+    if(i >= 0){ r.tags.splice(i, 1); } else { r.tags.push(tag); }
+    saveDB();
+    renderRecords();
+    renderDoneTags();
+  }
+  function toggleRecord(id){
+    openRecordId = (openRecordId === id) ? null : id;
+    renderRecords();
+  }
+  function saveToAlbum(){
+    var r = findRecord(state.currentRecordId);
+    if(!r || r.saved){ return; }
+    r.saved = true;
+    saveDB();
+    $("#btnSave").textContent = "已保存到相册";
+    $("#btnSave").disabled = true;
+    $("#saveNote").hidden = false;
+    renderRecords();
+    showToast("已保存到相册，本地副本已清理");
+  }
+
+  /* ---------- 确定性波形数据 ---------- */
+  function buildEnvelope(n, seed){
+    var s = seed >>> 0;
+    function rnd(){ s = (Math.imul(s, 1103515245) + 12345) >>> 0; return s / 4294967296; }
+    var out = [];
+    for(var i = 0; i < n; i++){
+      var t = i / n;
+      var phrase = 0.5 + 0.5 * Math.sin(t * Math.PI * 9.3 + seed * 0.7);
+      var syllable = Math.max(0, Math.sin(t * Math.PI * 46 + seed * 0.2));
+      var a = 0.10 + phrase * 0.42 + syllable * 0.26 + rnd() * 0.20;
+      if(Math.sin(t * Math.PI * 6.1 + 1.4) > 0.74){ a *= 0.16; }
+      out.push(Math.min(1, a));
+    }
+    return out;
+  }
+  function hash(i){ var v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); }
+  var envFull = buildEnvelope(PTS, 7);
+
+  function cssVar(name){ return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+
+  function drawWave(cv, o){
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if(!w || !h){ return; }
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if(cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; }
+    var c = cv.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    var mid = h / 2;
+    var line = cssVar("--line"), accent = cssVar("--accent"), ink = cssVar("--ink");
+
+    c.strokeStyle = line; c.lineWidth = 1; c.globalAlpha = 1;
+    c.beginPath(); c.moveTo(0, mid + 0.5); c.lineTo(w, mid + 0.5); c.stroke();
+
+    c.strokeStyle = o.color; c.lineWidth = 1.7; c.globalAlpha = 0.92;
+    for(var x = 0; x < w; x += 2.5){
+      var idx = Math.floor(o.startPts + (x / w) * WINDOW_PTS);
+      if(idx < 0 || idx >= envFull.length){ continue; }
+      var jitter = 1 - o.noise * 0.5 + hash(idx) * o.noise;
+      var amp = envFull[idx] * o.amp * (mid - 6) * jitter;
+      var floor = (mid - 6) * o.noise * 0.22 * hash(idx + 71);
+      var a = Math.max(amp, floor);
+      c.beginPath(); c.moveTo(x, mid - a); c.lineTo(x, mid + a); c.stroke();
+    }
+
+    if(o.scanX !== null && o.scanX !== undefined){
+      c.globalAlpha = 0.075; c.fillStyle = accent; c.fillRect(0, 0, o.scanX, h);
+      c.globalAlpha = 1; c.strokeStyle = accent; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(o.scanX, 0); c.lineTo(o.scanX, h); c.stroke();
+    }
+    if(o.playX !== null && o.playX !== undefined){
+      c.globalAlpha = 0.9; c.strokeStyle = ink; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(o.playX, 0); c.lineTo(o.playX, h); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
+  function renderWaves(){
+    if(state.view !== "align"){ return; }
+    var ref = $("#waveRef"), int = $("#waveInt");
+    var scanX = state.analyzing ? state.alignProgress * ref.clientWidth : null;
+    var playX = (state.playT > 0) ? (state.playT / WINDOW_SEC) * ref.clientWidth : null;
+    drawWave(ref, { startPts:currentOffsetPts(), amp:0.78, noise:0.24, color:cssVar("--wave-ref"), scanX:scanX, playX:playX });
+    drawWave(int, { startPts:state.waveShift, amp:1.0, noise:0.06, color:cssVar("--wave-int"), scanX:null, playX:playX });
+  }
+
+  /* ---------- 视图切换 ---------- */
+  function go(view){
+    state.view = view;
+    $$(".view").forEach(function(el){ el.classList.toggle("is-active", el.dataset.view === view); });
+    $$("#actionbar > [data-view]").forEach(function(el){ el.classList.toggle("is-on", el.dataset.view === view); });
+    $("#appTitle").textContent = TITLE[view];
+    $("#backBtn").classList.toggle("is-hidden", view === "home");
+    updateStep();
+    $("#viewScroll").scrollTop = 0;
+
+    if(view === "home"){ renderRecords(); }
+    if(view === "match"){
+      if(!state.matchDone && !state.matching){ startMatching(); }
+    }
+    if(view === "align"){
+      applyChoiceToViews();
+      renderWaves();
+      if(!state.aligned && !state.analyzing){ startAnalysis(); }
+    }
+    if(view === "done"){
+      $("#doneName").textContent = state.filename;
+      $("#doneSize").textContent = "331 MB";
+      $("#doneAudio").textContent = state.chosenFile;
+      var rec = findRecord(state.currentRecordId);
+      var saved = !!(rec && rec.saved);
+      $("#btnSave").textContent = saved ? "已保存到相册" : "保存到相册";
+      $("#btnSave").disabled = saved;
+      $("#saveNote").hidden = !saved;
+      renderDoneTags();
+    }
+  }
+
+  function updateStep(){
+    var cur = STEP[state.view];
+    $("#stepbar").hidden = (cur === 0);
+    $$("#stepbar .step").forEach(function(el){
+      var n = Number(el.dataset.step);
+      el.classList.toggle("is-on", n === cur);
+      el.classList.toggle("is-done", n < cur);
+    });
+    $$("#stepbar .seg").forEach(function(el){
+      el.classList.toggle("is-done", Number(el.dataset.seg) < cur);
+    });
+  }
+
+  /* ---------- 选择视频 ---------- */
+  function simulateImport(){
+    if(state.video){ showToast("视频已选择"); return; }
+    showToast("正在读取相册视频…");
+    window.setTimeout(function(){
+      state.video = true;
+      var card = $("#asset-video");
+      card.classList.add("is-ready");
+      $$('[data-state="empty"]', card).forEach(function(el){ el.hidden = true; });
+      $$('[data-state="ready"]', card).forEach(function(el){ el.hidden = false; });
+      $("#btnScan").disabled = false;
+      showToast("已选择 VID_20261210_093045.mp4");
+    }, 650);
+  }
+
+  /* ---------- 自动匹配 ---------- */
+  function startMatching(){
+    state.matching = true;
+    state.matchDone = false;
+    state.matchProgress = 0;
+    $("#candWrap").hidden = true;
+    $("#btnToAlign").disabled = true;
+    $("#matchDot").classList.add("is-busy");
+    $("#matchText").textContent = "正在扫描本机内录目录";
+    $("#matchPct").textContent = "0%";
+    $("#matchFill").style.width = "0%";
+    $("#matchHint").textContent = "读取每条 WAV 文件名里的时间戳，按与基准时间的接近程度排序";
+    var t0 = performance.now();
+    function tick(now){
+      var p = Math.min(1, (now - t0) / 1700);
+      state.matchProgress = p;
+      $("#matchFill").style.width = (p * 100).toFixed(1) + "%";
+      $("#matchPct").textContent = Math.round(p * 100) + "%";
+      $("#matchText").textContent = p < 0.35 ? "正在扫描本机内录目录" : (p < 0.72 ? "正在解析文件名时间戳" : "正在按时间接近度排序");
+      if(p < 1){ requestAnimationFrame(tick); }
+      else { finishMatching(); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function finishMatching(){
+    state.matching = false;
+    state.matchDone = true;
+    $("#matchDot").classList.remove("is-busy");
+    $("#matchText").textContent = "匹配完成";
+    $("#matchPct").textContent = "100%";
+    $("#matchHint").textContent = "默认勾选时间最接近的一条，点其他候选可以改选";
+    $("#candWrap").hidden = false;
+    $("#btnToAlign").disabled = false;
+    renderBarState();
+  }
+
+  function chooseCandidate(el){
+    $$(".cand").forEach(function(o){ o.classList.toggle("is-picked", o === el); });
+    state.chosenFile = el.dataset.file;
+    state.gapSec = Number(el.dataset.gap);
+    state.fineSec = Number(el.dataset.fine);
+    state.conf = Number(el.dataset.conf);
+    state.aligned = false;
+    state.analyzing = false;
+    applyChoiceToViews();
+    renderBarState();
+    showToast("已改选 " + state.chosenFile);
+  }
+
+  function applyChoiceToViews(){
+    var off = currentOffsetSec();
+    $("#alignLede").textContent = "已匹配 " + state.chosenFile + "。文件名给出 " + state.gapSec + " 秒粗偏移，波形比对把它精修到毫秒。";
+    $("#waveIntFmt").textContent = state.chosenFile;
+    $("#resultOffset").textContent = "+" + off.toFixed(3) + " s";
+    $("#resultBreakdown").textContent = "文件名时间差 " + state.gapSec + " s · 波形精修 +" + state.fineSec.toFixed(3) + " s";
+    $("#resultConf").textContent = state.conf + "%";
+    $("#confFill").style.width = state.conf + "%";
+    $("#resultHint").textContent = "发射端比手机早开始录制 " + off.toFixed(3) + " 秒。内录音轨开头裁掉这一段，之后与画面同步。";
+    $("#exportAudio").textContent = state.chosenFile;
+    $("#exportTrim").textContent = off.toFixed(3) + " s";
+    $("#doneAudio").textContent = state.chosenFile;
+  }
+
+  /* ---------- 波形对齐 ---------- */
+  function startAnalysis(){
+    state.analyzing = true;
+    state.aligned = false;
+    state.alignProgress = 0;
+    state.waveShift = 0;
+    state.playing = false;
+    state.playT = 0;
+    $("#alignResult").hidden = true;
+    $("#listenBar").hidden = true;
+    $("#btnToExport").disabled = true;
+    $("#statusDot").classList.add("is-busy");
+    $("#statusText").textContent = "正在比对两条音轨";
+    $("#statusHint").textContent = "窗口显示开头 60 秒，下方内录音轨当前还带着时间差";
+    $("#listenBtn").innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.6 13 8l-9 5.4z"></path></svg>';
+    $("#listenTime").textContent = "00:00 / 01:00";
+    $("#listenFill").style.width = "0%";
+    renderBarState();
+    var t0 = performance.now();
+    function tick(now){
+      var p = Math.min(1, (now - t0) / 1900);
+      state.alignProgress = p;
+      $("#alignFill").style.width = (p * 100).toFixed(1) + "%";
+      $("#statusPct").textContent = Math.round(p * 100) + "%";
+      renderWaves();
+      if(p < 1){ requestAnimationFrame(tick); }
+      else { finishAnalysis(); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function finishAnalysis(){
+    state.analyzing = false;
+    state.aligned = true;
+    $("#statusDot").classList.remove("is-busy");
+    $("#statusText").textContent = "对齐完成";
+    $("#statusPct").textContent = "100%";
+    $("#statusHint").textContent = "两条音轨已按同一段声音对齐，可以试听开头 60 秒";
+    $("#alignResult").hidden = false;
+    $("#listenBar").hidden = false;
+    $("#btnToExport").disabled = false;
+    renderBarState();
+
+    var target = currentOffsetPts();
+    var t0 = performance.now();
+    function tick(now){
+      var p = Math.min(1, (now - t0) / 1100);
+      var e = 1 - Math.pow(1 - p, 3);
+      state.waveShift = target * e;
+      renderWaves();
+      if(p < 1){ requestAnimationFrame(tick); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function renderBarState(){
+    $("#btnScan").disabled = !state.video;
+    $("#btnToAlign").disabled = !state.matchDone;
+    $("#btnToExport").disabled = !state.aligned;
+  }
+
+  /* ---------- 试听 ---------- */
+  function toggleListen(){
+    if(state.playing){
+      state.playing = false;
+      $("#listenBtn").innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.6 13 8l-9 5.4z"></path></svg>';
+      renderWaves();
+      return;
+    }
+    state.playing = true;
+    state.playT = 0;
+    $("#listenBtn").innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2.5" width="3.2" height="9" rx="1"></rect><rect x="8.3" y="2.5" width="3.2" height="9" rx="1"></rect></svg>';
+    var t0 = performance.now();
+    function tick(now){
+      if(!state.playing){ return; }
+      state.playT = Math.min(WINDOW_SEC, (now - t0) / 1000 * 10);
+      var sec = Math.floor(state.playT);
+      $("#listenTime").textContent = "00:" + String(sec).padStart(2, "0") + " / 01:00";
+      $("#listenFill").style.width = (state.playT / WINDOW_SEC * 100).toFixed(1) + "%";
+      renderWaves();
+      if(state.playT < WINDOW_SEC){ requestAnimationFrame(tick); }
+      else {
+        state.playing = false;
+        $("#listenBtn").innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.6 13 8l-9 5.4z"></path></svg>';
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- 导出 ---------- */
+  function startExport(){
+    if(state.exporting){ return; }
+    state.exporting = true;
+    $("#exportOverlay").hidden = false;
+    $("#ringNum").textContent = "0%";
+    $("#ringFg").style.strokeDashoffset = RING_LEN;
+    $("#exportStage").textContent = "正在复制视频流";
+    var t0 = performance.now();
+    function tick(now){
+      var p = Math.min(1, (now - t0) / 3600);
+      $("#ringNum").textContent = Math.round(p * 100) + "%";
+      $("#ringFg").style.strokeDashoffset = (RING_LEN * (1 - p)).toFixed(2);
+      $("#exportStage").textContent = p < 0.34 ? "正在复制视频流" : (p < 0.72 ? "正在写入对齐后的内录音轨" : "正在封装 MP4");
+      if(p < 1){ requestAnimationFrame(tick); }
+      else { finishExport(); }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function finishExport(){
+    state.exporting = false;
+    $("#exportOverlay").hidden = true;
+    var rec = {
+      id: nextId(),
+      file: state.filename,
+      duration: "04:32",
+      offset: currentOffsetSec().toFixed(3) + " s",
+      created: "刚刚",
+      tags: [],
+      saved: false
+    };
+    db.records.push(rec);
+    saveDB();
+    state.currentRecordId = rec.id;
+    openRecordId = null;
+    renderRecords();
+    go("done");
+    showToast("新视频已生成");
+  }
+
+  function resetAll(){
+    state.video = false;
+    state.matching = false; state.matchDone = false; state.matchProgress = 0;
+    state.aligned = false; state.analyzing = false; state.alignProgress = 0;
+    state.waveShift = 0; state.playing = false; state.playT = 0;
+    state.chosenFile = DEFAULT_FILE;
+    state.gapSec = 12; state.fineSec = 0.486; state.conf = 96;
+    state.filename = "VID_20261210_093045_内录合成.mp4";
+    state.currentRecordId = null;
+    openRecordId = null;
+
+    var card = $("#asset-video");
+    card.classList.remove("is-ready");
+    $$('[data-state="empty"]', card).forEach(function(el){ el.hidden = false; });
+    $$('[data-state="ready"]', card).forEach(function(el){ el.hidden = true; });
+
+    $$(".cand").forEach(function(o, i){ o.classList.toggle("is-picked", i === 0); });
+    $("#candWrap").hidden = true;
+    $("#matchDot").classList.add("is-busy");
+    $("#matchText").textContent = "正在扫描本机内录目录";
+    $("#matchPct").textContent = "0%";
+    $("#matchFill").style.width = "0%";
+    $("#matchHint").textContent = "读取每条 WAV 文件名里的时间戳，按与基准时间的接近程度排序";
+
+    $("#alignFill").style.width = "0%";
+    $("#alignResult").hidden = true;
+    $("#listenBar").hidden = true;
+    $("#fileNameInput").value = state.filename;
+    $("#doneTagInput").value = "";
+    $("#btnSave").textContent = "保存到相册";
+    $("#btnSave").disabled = false;
+    $("#saveNote").hidden = true;
+    applyChoiceToViews();
+    renderRecords();
+    renderDoneTags();
+    renderBarState();
+    go("home");
+  }
+
+  /* ---------- Toast ---------- */
+  var toastTimer = null;
+  function showToast(text){
+    var el = $("#toast");
+    el.textContent = text;
+    el.classList.add("is-on");
+    if(toastTimer){ clearTimeout(toastTimer); }
+    toastTimer = window.setTimeout(function(){ el.classList.remove("is-on"); }, 2000);
+  }
+
+  /* ---------- 舞台缩放 ---------- */
+  function fitStage(){
+    var device = $("#device");
+    if(window.innerWidth <= 600){ device.style.transform = "none"; return; }
+    var s = Math.min(1, (window.innerHeight - 40) / 844, (window.innerWidth - 40) / 390);
+    device.style.transform = "scale(" + s.toFixed(3) + ")";
+  }
+
+  /* ---------- 事件 ---------- */
+  $("#actionbar").addEventListener("click", function(e){
+    var btn = e.target.closest("[data-act]");
+    if(!btn || btn.disabled){ return; }
+    var act = btn.dataset.act;
+    if(act === "start"){ go("import"); }
+    else if(act === "scan"){ go("match"); }
+    else if(act === "toAlign"){ go("align"); }
+    else if(act === "toExport"){ go("export"); }
+    else if(act === "doExport"){ startExport(); }
+    else if(act === "save"){ saveToAlbum(); }
+    else if(act === "share"){ showToast("已打开系统分享"); }
+  });
+
+  $("#viewScroll").addEventListener("click", function(e){
+    var t = e.target.closest("[data-act]");
+    if(!t){ return; }
+    var act = t.dataset.act;
+    if(act === "pickVideo"){ simulateImport(); }
+    else if(act === "pickCand"){ chooseCandidate(t); }
+    else if(act === "listen"){ toggleListen(); }
+    else if(act === "toggleRecord"){ toggleRecord(t.dataset.id); }
+    else if(act === "toggleRecordTag"){ toggleTag(t.dataset.id, t.dataset.tag); }
+    else if(act === "toggleDoneTag"){ toggleTag(state.currentRecordId, t.dataset.tag); }
+    else if(act === "addTagFromRecord"){
+      var input = $('[data-input="' + t.dataset.id + '"]');
+      addTag(input ? input.value : "", t.dataset.id);
+      if(input){ input.value = ""; }
+    }
+    else if(act === "addTagFromDone"){
+      addTag($("#doneTagInput").value, state.currentRecordId);
+      $("#doneTagInput").value = "";
+    }
+    else if(act === "again"){ resetAll(); }
+  });
+
+  $("#viewScroll").addEventListener("keydown", function(e){
+    if(e.key === "Enter" && e.target.classList.contains("tag-input")){
+      e.preventDefault();
+      var btn = e.target.parentElement.querySelector("[data-act^='addTag']");
+      if(btn){ btn.click(); }
+      return;
+    }
+    if(e.key !== "Enter" && e.key !== " "){ return; }
+    var t = e.target.closest(".asset[role='button'], .cand[role='button'], .tag-chip[role='button']");
+    if(!t){ return; }
+    e.preventDefault();
+    t.click();
+  });
+
+  $("#backBtn").addEventListener("click", function(){
+    go(PREV[state.view] || "home");
+  });
+
+  $("#fileNameInput").addEventListener("input", function(e){
+    state.filename = e.target.value.trim() || "内录合成.mp4";
+  });
+  $("#keepVideo").addEventListener("change", function(e){
+    state.keepVideo = e.target.checked;
+    showToast(e.target.checked ? "视频流将直接复制" : "将重新编码视频，导出会变慢");
+  });
+
+  $("#vpToggle").addEventListener("click", function(){
+    var p = $("#variantPanel");
+    p.classList.toggle("is-collapsed");
+    $("#vpToggle").textContent = p.classList.contains("is-collapsed") ? "+" : "−";
+  });
+  $$(".vp-opt").forEach(function(el){
+    el.addEventListener("click", function(){
+      state.theme = el.dataset.theme;
+      document.body.dataset.theme = state.theme;
+      $$(".vp-opt").forEach(function(o){ o.classList.toggle("is-on", o === el); });
+      renderWaves();
+    });
+  });
+
+  window.addEventListener("resize", function(){ fitStage(); renderWaves(); });
+
+  /* ---------- 初始化 ---------- */
+  if(window.innerWidth <= 600){
+    $("#variantPanel").classList.add("is-collapsed");
+    $("#vpToggle").textContent = "+";
+  }
+  loadDB();
+  applyChoiceToViews();
+  renderRecords();
+  renderDoneTags();
+  fitStage();
+  renderBarState();
+  go("home");
+})();
+</script>
+</body>
+</html>
