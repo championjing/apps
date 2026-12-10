@@ -3053,3 +3053,362 @@ Expected: PASS。
 git add android
 git commit -m "feat(m3): add cleanup store impl and worker"
 ```
+
+## Chunk 4d: M3 装配（相册/文件/路径/容器/Worker/Manifest）
+
+**产出：** MediaStore 相册实现、文件删除实现、SAF→缓存路径解析、`AppContainer` 装配、`ExportWorker`/`SaveWorker`、前台服务与通知、`MixVaApp` 注入容器。完成后可 `assembleDebug` 并做真机回归（I/J/L/M/Q/S）。
+
+### Task 19: 真实实现与装配
+
+**Files（Create/Modify）：**
+- Create: `.../storage/MediaStoreAlbumRepository.kt`
+- Create: `.../storage/FileStoreImpl.kt`
+- Create: `.../storage/PathResolver.kt`
+- Create: `.../data/repo/EmitterPendingStoreImpl.kt`
+- Create: `.../AppContainer.kt`
+- Create: `.../worker/ExportWorker.kt`
+- Create: `.../worker/SaveWorker.kt`
+- Create: `.../worker/Notifications.kt`
+- Modify: `.../MixVaApp.kt`
+- Modify: `android/app/src/main/AndroidManifest.xml`
+- Test: 无（真机验证见 Step 4）
+
+- [ ] **Step 1: 相册、文件、路径实现**
+
+`.../storage/MediaStoreAlbumRepository.kt`：
+
+```kotlin
+package com.mixva.app.storage
+
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.ContentValues
+import android.net.Uri
+import android.provider.MediaStore
+import com.mixva.app.data.repo.AlbumEntry
+import com.mixva.app.data.repo.AlbumRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+class MediaStoreAlbumRepository(private val resolver: ContentResolver) : AlbumRepository {
+    private val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+
+    override suspend fun findCompleted(displayName: String, relativePath: String): AlbumEntry? = withContext(Dispatchers.IO) {
+        resolver.query(
+            collection, arrayOf(MediaStore.Video.Media._ID),
+            "${MediaStore.Video.Media.DISPLAY_NAME}=? AND ${MediaStore.Video.Media.RELATIVE_PATH}=?",
+            arrayOf(displayName, "$relativePath/"), null
+        )?.use { c ->
+            if (c.moveToFirst()) AlbumEntry(ContentUris.withAppendedId(collection, c.getLong(0)).toString(), displayName) else null
+        }
+    }
+
+    override suspend fun purgeStalePending(displayName: String, relativePath: String, now: Long) = withContext(Dispatchers.IO) {
+        resolver.delete(
+            collection,
+            "${MediaStore.Video.Media.DISPLAY_NAME}=? AND ${MediaStore.Video.Media.RELATIVE_PATH}=? AND ${MediaStore.Video.Media.IS_PENDING}=1",
+            arrayOf(displayName, "$relativePath/")
+        )
+        Unit
+    }
+
+    override suspend fun insert(displayName: String, relativePath: String, localPath: String): AlbumEntry = withContext(Dispatchers.IO) {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Video.Media.RELATIVE_PATH, "$relativePath/")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, values) ?: throw IOException("insert failed")
+        try {
+            resolver.openOutputStream(uri)!!.use { out -> File(localPath).inputStream().use { it.copyTo(out) } }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        AlbumEntry(uri.toString(), displayName)
+    }
+
+    override suspend fun delete(uri: String) = withContext(Dispatchers.IO) {
+        resolver.delete(Uri.parse(uri), null, null)
+    }
+}
+```
+
+`.../storage/FileStoreImpl.kt`：
+
+```kotlin
+package com.mixva.app.storage
+
+import android.content.Context
+import android.net.Uri
+import com.mixva.app.data.repo.FileStore
+import java.io.File
+
+class FileStoreImpl(private val context: Context) : FileStore {
+    override fun delete(path: String): Boolean = runCatching {
+        if (path.startsWith("content:")) context.contentResolver.delete(Uri.parse(path), null, null) > 0
+        else File(path).delete()
+    }.getOrDefault(false)
+}
+```
+
+`.../storage/PathResolver.kt`：
+
+```kotlin
+package com.mixva.app.storage
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+interface PathResolver {
+    suspend fun videoPath(uri: String): String?
+    suspend fun cacheMicPath(uri: String?): String?
+}
+
+class SafPathResolver(private val context: Context, private val cacheDir: File) : PathResolver {
+    override suspend fun videoPath(uri: String): String? = copyToCache(uri, "video")
+    override suspend fun cacheMicPath(uri: String?): String? = uri?.let { copyToCache(it, "mic") }
+
+    private suspend fun copyToCache(uri: String, prefix: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val out = File(cacheDir, "${prefix}_${System.nanoTime()}")
+            context.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
+                out.outputStream().use { input.copyTo(it) }
+            } ?: return@runCatching null
+            out.absolutePath
+        }.getOrNull()
+    }
+}
+```
+
+`.../data/repo/EmitterPendingStoreImpl.kt`：
+
+```kotlin
+package com.mixva.app.data.repo
+
+import com.mixva.app.data.db.MixVaDatabase
+import com.mixva.app.domain.emitter.EmitterPendingStore
+
+class EmitterPendingStoreImpl(private val db: MixVaDatabase) : EmitterPendingStore {
+    private val dao = db.pendingDeletionDao()
+    override suspend fun pendingEmitter() = dao.byTarget("emitter")
+    override suspend fun deletePending(id: Long) = dao.delete(id)
+    override suspend fun bumpAttempt(id: Long, error: String?) = dao.bump(id, error)
+}
+```
+
+- [ ] **Step 2: AppContainer 与 MixVaApp**
+
+`.../AppContainer.kt`：
+
+```kotlin
+package com.mixva.app
+
+import android.content.Context
+import androidx.room.Room
+import com.mixva.app.data.db.MixVaDatabase
+import com.mixva.app.data.repo.*
+import com.mixva.app.domain.align.AlignCoordinator
+import com.mixva.app.domain.align.AlignUseCase
+import com.mixva.app.domain.cleanup.CleanupUseCase
+import com.mixva.app.domain.emitter.EmitterRetryUseCase
+import com.mixva.app.domain.export.ExportUseCase
+import com.mixva.app.domain.preview.PreviewUseCase
+import com.mixva.app.domain.usecase.RecoverStaleWorkUseCase
+import com.mixva.app.domain.usecase.SaveToAlbumUseCase
+import com.mixva.app.media.FfmpegMediaEngine
+import com.mixva.app.media.RawPcmExtractor
+import com.mixva.app.storage.*
+import java.io.File
+
+class AppContainer(context: Context) {
+    private val cacheDir = File(context.cacheDir, "mixva").apply { mkdirs() }
+    val db: MixVaDatabase = Room.databaseBuilder(context, MixVaDatabase::class.java, "mixva.db")
+        .addCallback(MixVaDatabase.CHECK_CALLBACK)
+        .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+        .build()
+
+    val recordRepository = RecordRepository(db.recordDao(), db.saveOpDao(), db.pendingDeletionDao())
+    val fileStore: FileStore = FileStoreImpl(context)
+    val media = FfmpegMediaEngine(context)
+    val pcm = RawPcmExtractor(media, cacheDir)
+    val alignCoordinator = AlignCoordinator(pcm, AlignUseCase())
+    val previewUseCase = PreviewUseCase(media, cacheDir)
+    val exportUseCase = ExportUseCase(media, File(cacheDir, "export").apply { mkdirs() }.absolutePath)
+    val albumRepository: AlbumRepository = MediaStoreAlbumRepository(context.contentResolver)
+    val saveToAlbumUseCase = SaveToAlbumUseCase(recordRepository, albumRepository, fileStore, "Movies/MixVA")
+    val emitterRepository = SafEmitterRepository(context)
+    val cleanupStore = CleanupStoreImpl(db)
+    val cleanupUseCase = CleanupUseCase(cleanupStore, emitterRepository, fileStore)
+    val emitterRetry = EmitterRetryUseCase(EmitterPendingStoreImpl(db), emitterRepository)
+    val pathResolver: PathResolver = SafPathResolver(context, cacheDir)
+    val recoverStale = RecoverStaleWorkUseCase(recordRepository, fileStore)
+}
+```
+
+`.../MixVaApp.kt`：
+
+```kotlin
+package com.mixva.app
+
+import android.app.Application
+
+class MixVaApp : Application() {
+    lateinit var container: AppContainer
+        private set
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
+```
+
+- [ ] **Step 3: Worker、通知与 Manifest**
+
+`.../worker/Notifications.kt`：
+
+```kotlin
+package com.mixva.app.worker
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import androidx.core.app.NotificationCompat
+
+object Notifications {
+    const val CHANNEL = "export"
+    fun ensureChannel(context: Context) {
+        val mgr = context.getSystemService(NotificationManager::class.java)
+        mgr.createNotificationChannel(NotificationChannel(CHANNEL, "导出", NotificationManager.IMPORTANCE_LOW))
+    }
+    fun export(context: Context): Notification =
+        NotificationCompat.Builder(context, CHANNEL)
+            .setContentTitle("正在导出")
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setOngoing(true)
+            .build()
+}
+```
+
+`.../worker/ExportWorker.kt`：
+
+```kotlin
+package com.mixva.app.worker
+
+import android.content.Context
+import androidx.work.*
+import com.mixva.app.MixVaApp
+import com.mixva.app.domain.export.ExportInput
+import com.mixva.app.domain.export.ExportOutcome
+
+class ExportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val id = inputData.getLong(KEY_RECORD_ID, -1L)
+        val c = (applicationContext as MixVaApp).container
+        val record = c.recordRepository.recordById(id) ?: return Result.failure()
+        c.recordRepository.setExportState(id, "exporting")
+        c.recordRepository.incrementExportAttempts(id)
+        val attempt = record.exportAttempts + 1
+        val video = c.pathResolver.videoPath(record.videoUri) ?: return fail(id)
+        val mic = c.pathResolver.cacheMicPath(record.sourceUri) ?: return fail(id)
+        val input = ExportInput(
+            recordId = id, videoPath = video, micPath = mic,
+            offsetMs = record.offsetMs.toInt(), durationMs = record.durationMs,
+            videoBaseName = record.fileName.removeSuffix(".mp4").substringBeforeLast("_mic_")
+        )
+        val outcome = c.exportUseCase.export(input) { p ->
+            c.recordRepository.setExportProgress(id, p)
+            setProgress(workDataOf(KEY_PROGRESS to p))
+        }
+        return when (outcome) {
+            is ExportOutcome.Exported -> {
+                c.recordRepository.markExported(id, outcome.path)
+                Result.success()
+            }
+            is ExportOutcome.Failed -> if (outcome.retryable && attempt < 3) {
+                c.recordRepository.setExportState(id, "queued"); Result.retry()
+            } else {
+                c.recordRepository.setExportState(id, "failed"); Result.failure()
+            }
+        }
+    }
+
+    private suspend fun fail(id: Long): Result {
+        (applicationContext as MixVaApp).container.recordRepository.setExportState(id, "failed")
+        return Result.failure()
+    }
+
+    companion object {
+        const val KEY_RECORD_ID = "record_id"
+        const val KEY_PROGRESS = "progress"
+        fun uniqueName(recordId: Long) = "records/$recordId/export"
+        fun request(id: Long) = OneTimeWorkRequestBuilder<ExportWorker>()
+            .setInputData(workDataOf(KEY_RECORD_ID to id))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+}
+```
+
+`.../worker/SaveWorker.kt`：
+
+```kotlin
+package com.mixva.app.worker
+
+import android.content.Context
+import androidx.work.*
+import com.mixva.app.MixVaApp
+import com.mixva.app.domain.usecase.SaveResult
+
+class SaveWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val id = inputData.getLong(ExportWorker.KEY_RECORD_ID, -1L)
+        val c = (applicationContext as MixVaApp).container
+        val record = c.recordRepository.recordById(id) ?: return Result.failure()
+        val local = record.localUri ?: return Result.failure()
+        return when (c.saveToAlbumUseCase.save(id, local, System.currentTimeMillis())) {
+            is SaveResult.Failed -> Result.retry()
+            else -> Result.success()
+        }
+    }
+
+    companion object {
+        fun uniqueName(fileName: String) = "save/$fileName"
+    }
+}
+```
+
+`AndroidManifest.xml` 增加：
+
+```xml
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<application android:name=".MixVaApp" ...>
+```
+
+- [ ] **Step 4: 编译与真机回归**
+
+Run: `cd android && ./gradlew :app:assembleDebug`
+Expected: BUILD SUCCESSFUL。
+
+真机回归（小米 15 + DJI Mic Mini 2S OTG）：
+1. I：造 5/10 天前 saved/未完成记录，执行清理两次；saved 记录删除、相册成片保留、未完成保留、第二次不误删。
+2. J/S：连发射器看文件数/已用；勾选删除成功；失败项入队，重连后 `EmitterRetryUseCase.consume()` 补删。
+3. L/Q：导出中杀进程冷启动可重试；可重试错误 3 次后 failed，手动重试可归零。
+4. M：负偏移裁头后视频时长不被截断、尾部补静音。
+
+- [ ] **Step 5: 提交**
+
+```bash
+git add android
+git commit -m "feat(m3): wire container, album, path resolver and workers"
+```
