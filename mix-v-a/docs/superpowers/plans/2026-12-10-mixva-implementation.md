@@ -1992,3 +1992,419 @@ Expected: BUILD SUCCESSFUL。
 git add android
 git commit -m "feat(m2): add ffmpeg media engine and pcm extractor"
 ```
+
+---
+
+## Chunk 3: M2b 对齐协调层 + 三档试听（验证 K/R）
+
+**产出：** `AlignCoordinator` 组装 PCM 提取与对齐并处理边界（无音轨/解码失败/不重叠/低置信精修），`PreviewUseCase` 生成原声/内录/混合三份短片段，`PreviewController` 做 300ms 防抖重建，`Media3PreviewPlayer` 播放。协调层、命令、防抖均可单测；播放器在真机验证。
+
+### Task 13: 对齐协调层与边界处理
+
+**Files:**
+- Create: `.../domain/align/AlignPort.kt`
+- Create: `.../domain/align/AlignOutcome.kt`
+- Create: `.../domain/align/AlignCoordinator.kt`
+- Modify: `.../domain/align/AlignUseCase.kt`（实现 `AlignPort`）
+- Test: `android/app/src/test/java/com/mixva/app/domain/align/AlignCoordinatorTest.kt`
+
+- [ ] **Step 1: 定义端口与结果，改造 AlignUseCase**
+
+`.../domain/align/AlignPort.kt`：
+
+```kotlin
+package com.mixva.app.domain.align
+
+interface AlignPort {
+    fun align(refSamples: ShortArray, micSamples: ShortArray, sampleRate: Int): AlignResult
+}
+```
+
+把 `AlignUseCase` 声明改为 `class AlignUseCase(...) : AlignPort`，`align` 加 `override`，并 `import com.mixva.app.domain.align.AlignPort`（同包可省略）。
+
+`.../domain/align/AlignOutcome.kt`：
+
+```kotlin
+package com.mixva.app.domain.align
+
+sealed interface AlignOutcome {
+    data class Ok(val offsetMs: Int, val confidence: Double, val grade: AlignGrade) : AlignOutcome
+    data class NeedsRefine(val offsetMs: Int, val confidence: Double) : AlignOutcome
+    data object NoOverlap : AlignOutcome
+    data object NoVideoAudio : AlignOutcome
+    data object DecodeFailed : AlignOutcome
+}
+```
+
+- [ ] **Step 2: 写失败测试**
+
+`AlignCoordinatorTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.align
+
+import com.mixva.app.domain.media.PcmPort
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class AlignCoordinatorTest {
+    private class FakePcm(
+        var videoAudio: Boolean = true,
+        var ref: ShortArray? = ShortArray(16_000) { 1 },
+        var mic: ShortArray? = ShortArray(16_000) { 1 }
+    ) : PcmPort {
+        override suspend fun extract(path: String, startMs: Long, endMs: Long): ShortArray? =
+            if (path.startsWith("v")) ref else mic
+        override suspend fun hasAudio(path: String): Boolean = videoAudio
+    }
+
+    private class FakeAligner(var result: AlignResult) : AlignPort {
+        override fun align(refSamples: ShortArray, micSamples: ShortArray, sampleRate: Int) = result
+    }
+
+    private fun coord(pcm: PcmPort, a: AlignPort) = AlignCoordinator(pcm, a)
+
+    @Test fun `high confidence is ok`() = runTest {
+        val out = coord(FakePcm(), FakeAligner(AlignResult(120, 0.9, AlignGrade.HIGH)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertEquals(AlignOutcome.Ok(120, 0.9, AlignGrade.HIGH), out)
+    }
+
+    @Test fun `low confidence needs refine`() = runTest {
+        val out = coord(FakePcm(), FakeAligner(AlignResult(50, 0.4, AlignGrade.LOW)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertTrue(out is AlignOutcome.NeedsRefine)
+    }
+
+    @Test fun `uncorrelated signals reported no overlap`() = runTest {
+        val out = coord(FakePcm(), FakeAligner(AlignResult(0, 0.01, AlignGrade.LOW)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertEquals(AlignOutcome.NoOverlap, out)
+    }
+
+    @Test fun `mic decode failure reported`() = runTest {
+        val out = coord(FakePcm(mic = null), FakeAligner(AlignResult(0, 0.9, AlignGrade.HIGH)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertEquals(AlignOutcome.DecodeFailed, out)
+    }
+
+    @Test fun `no video audio reports no video audio`() = runTest {
+        val out = coord(FakePcm(videoAudio = false), FakeAligner(AlignResult(0, 0.9, AlignGrade.HIGH)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertEquals(AlignOutcome.NoVideoAudio, out)
+    }
+
+    @Test fun `decode failure reported`() = runTest {
+        val out = coord(FakePcm(ref = null), FakeAligner(AlignResult(0, 0.9, AlignGrade.HIGH)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertEquals(AlignOutcome.DecodeFailed, out)
+    }
+
+    @Test fun `offset beyond duration is no overlap`() = runTest {
+        val out = coord(FakePcm(), FakeAligner(AlignResult(12_000, 0.9, AlignGrade.HIGH)))
+            .align("v.mp4", "m.wav", 10_000)
+        assertEquals(AlignOutcome.NoOverlap, out)
+    }
+}
+```
+
+- [ ] **Step 3: 运行确认失败**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.align.AlignCoordinatorTest"`
+Expected: FAIL（类未定义）。
+
+- [ ] **Step 4: 实现协调层**
+
+`.../domain/align/AlignCoordinator.kt`：
+
+```kotlin
+package com.mixva.app.domain.align
+
+import com.mixva.app.domain.media.PcmPort
+import kotlin.math.abs
+
+class AlignCoordinator(
+    private val pcm: PcmPort,
+    private val aligner: AlignPort,
+    private val sampleRate: Int = 16_000,
+    private val windowMs: Long = 90_000
+) {
+    suspend fun align(videoPath: String, micPath: String, durationMs: Long): AlignOutcome {
+        if (!pcm.hasAudio(videoPath)) return AlignOutcome.NoVideoAudio
+        val ref = pcm.extract(videoPath, 0, minOf(durationMs, windowMs)) ?: return AlignOutcome.DecodeFailed
+        val mic = pcm.extract(micPath, 0, windowMs * 2) ?: return AlignOutcome.DecodeFailed
+        if (ref.isEmpty() || mic.isEmpty()) return AlignOutcome.DecodeFailed
+        val r = aligner.align(ref, mic, sampleRate)
+        if (abs(r.offsetMs.toLong()) >= durationMs) return AlignOutcome.NoOverlap
+        if (r.confidence < MIN_CONFIDENCE) return AlignOutcome.NoOverlap
+        return if (r.confidence < REFINE_THRESHOLD) AlignOutcome.NeedsRefine(r.offsetMs, r.confidence)
+        else AlignOutcome.Ok(r.offsetMs, r.confidence, r.grade)
+    }
+
+    companion object {
+        const val REFINE_THRESHOLD = 0.55
+        const val MIN_CONFIDENCE = 0.05
+    }
+}
+```
+
+> `NoVideoAudio` 由 UI 映射为「offset=0 + 进入波形精修」（R 路径）；`NoOverlap` 提示「内录与视频时间不重叠」。`MIN_CONFIDENCE` 以下视为窗口内无可对齐重叠，不采信 `offsetMs=0`。
+
+- [ ] **Step 5: 运行通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.align.*"`
+Expected: PASS。
+
+```bash
+git add android
+git commit -m "feat(m2): add align coordinator with boundary handling"
+```
+
+### Task 14: 三档试听片段生成
+
+**Files:**
+- Create: `.../domain/preview/PreviewCommand.kt`
+- Create: `.../domain/preview/PreviewClips.kt`
+- Create: `.../domain/preview/PreviewUseCase.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/preview/PreviewUseCaseTest.kt`
+
+- [ ] **Step 1: 写失败测试**
+
+`PreviewUseCaseTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.preview
+
+import com.mixva.app.domain.media.MediaPort
+import com.mixva.app.domain.media.MediaResult
+import com.mixva.app.domain.media.ProbeInfo
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class PreviewUseCaseTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private class FakeMedia : MediaPort {
+        val commands = mutableListOf<List<String>>()
+        var ok = true
+        override suspend fun run(args: List<String>, durationMs: Long, onProgress: (Int) -> Unit): MediaResult {
+            commands += args; return MediaResult(ok)
+        }
+        override suspend fun probe(path: String): ProbeInfo? = ProbeInfo(10_000, true)
+    }
+
+    @Test fun `builds three clips`() = runTest {
+        val media = FakeMedia()
+        val clips = PreviewUseCase(media, tmp.root).build("v.mp4", "m.wav", 120, 5_000, 12)
+        assertNotNull(clips)
+        assertTrue(clips!!.original.endsWith("original.m4a"))
+        assertTrue(clips.mic.endsWith("mic.m4a"))
+        assertTrue(clips.mixed.endsWith("mixed.m4a"))
+        assertEquals(3, media.commands.size)
+        assertTrue(media.commands[2].contains("amix=inputs=2:duration=longest"))
+        val mixed = media.commands[2]
+        assertEquals("5.000", mixed[2])
+        assertEquals("4.880", mixed[6])
+    }
+
+    @Test fun `returns null when any command fails`() = runTest {
+        val media = FakeMedia().apply { ok = false }
+        assertNull(PreviewUseCase(media, tmp.root).build("v.mp4", "m.wav", 0, 0, 12))
+    }
+}
+```
+
+- [ ] **Step 2: 运行确认失败**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.preview.PreviewUseCaseTest"`
+Expected: FAIL（类未定义）。
+
+- [ ] **Step 3: 实现命令与编排**
+
+`.../domain/preview/PreviewCommand.kt`：
+
+```kotlin
+package com.mixva.app.domain.preview
+
+import java.util.Locale
+
+object PreviewCommand {
+    private fun sec(ms: Long) = String.format(Locale.US, "%.3f", ms / 1000.0)
+
+    fun original(video: String, startMs: Long, seconds: Int, out: String): List<String> =
+        listOf("-y", "-ss", sec(startMs), "-i", video, "-t", seconds.toString(),
+            "-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", out)
+
+    fun mic(mic: String, startMs: Long, seconds: Int, out: String): List<String> =
+        listOf("-y", "-ss", sec(startMs), "-i", mic, "-t", seconds.toString(),
+            "-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", out)
+
+    fun mixed(video: String, mic: String, videoStartMs: Long, micStartMs: Long, seconds: Int, out: String): List<String> =
+        listOf("-y", "-ss", sec(videoStartMs), "-i", video, "-ss", sec(micStartMs), "-i", mic,
+            "-t", seconds.toString(), "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=longest",
+            "-c:a", "aac", "-b:a", "192k", out)
+}
+```
+
+`.../domain/preview/PreviewClips.kt`：
+
+```kotlin
+package com.mixva.app.domain.preview
+
+data class PreviewClips(val original: String, val mic: String, val mixed: String)
+```
+
+`.../domain/preview/PreviewUseCase.kt`：
+
+```kotlin
+package com.mixva.app.domain.preview
+
+import com.mixva.app.domain.media.MediaPort
+import java.io.File
+
+class PreviewUseCase(private val media: MediaPort, private val cacheDir: File) {
+    suspend fun build(video: String, mic: String, offsetMs: Int, startMs: Long, seconds: Int = 12): PreviewClips? {
+        val dir = File(cacheDir, "preview").apply { mkdirs() }
+        val o = File(dir, "original.m4a").absolutePath
+        val m = File(dir, "mic.m4a").absolutePath
+        val x = File(dir, "mixed.m4a").absolutePath
+        val micStart = (startMs - offsetMs).coerceAtLeast(0)
+        if (!media.run(PreviewCommand.original(video, startMs, seconds, o)).ok) return null
+        if (!media.run(PreviewCommand.mic(mic, micStart, seconds, m)).ok) return null
+        if (!media.run(PreviewCommand.mixed(video, mic, startMs, micStart, seconds, x)).ok) return null
+        return PreviewClips(o, m, x)
+    }
+
+    fun clear() {
+        File(cacheDir, "preview").listFiles()?.forEach { it.delete() }
+    }
+}
+```
+
+- [ ] **Step 4: 运行通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.preview.*"`
+Expected: PASS（2 个用例）。
+
+```bash
+git add android
+git commit -m "feat(m2): add three-track preview clip builder"
+```
+
+### Task 15: 防抖重建 + Media3 播放器
+
+**Files:**
+- Create: `.../domain/preview/PreviewController.kt`
+- Create: `.../media/Media3PreviewPlayer.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/preview/PreviewControllerTest.kt`
+
+- [ ] **Step 1: 写失败测试（防抖）**
+
+`PreviewControllerTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.preview
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PreviewControllerTest {
+    @Test fun `debounces rapid offsets`() = runTest {
+        val built = mutableListOf<Int>()
+        val c = PreviewController(this) { built += it }
+        c.onOffsetChanged(10)
+        c.onOffsetChanged(20)
+        c.onOffsetChanged(30)
+        advanceTimeBy(299)
+        assertTrue(built.isEmpty())
+        advanceTimeBy(2)
+        assertEquals(listOf(30), built)
+    }
+}
+```
+
+- [ ] **Step 2: 运行确认失败**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.preview.PreviewControllerTest"`
+Expected: FAIL（类未定义）。
+
+- [ ] **Step 3: 实现防抖与播放器**
+
+`.../domain/preview/PreviewController.kt`：
+
+```kotlin
+package com.mixva.app.domain.preview
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class PreviewController(
+    private val scope: CoroutineScope,
+    private val debounceMs: Long = 300,
+    private val onRebuild: (Int) -> Unit
+) {
+    private var job: Job? = null
+    private var last = 0
+
+    fun onOffsetChanged(offsetMs: Int) {
+        last = offsetMs
+        job?.cancel()
+        job = scope.launch {
+            delay(debounceMs)
+            onRebuild(last)
+        }
+    }
+
+    fun cancel() = job?.cancel()
+}
+```
+
+`.../media/Media3PreviewPlayer.kt`：
+
+```kotlin
+package com.mixva.app.media
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
+
+@OptIn(UnstableApi::class)
+class Media3PreviewPlayer(context: Context) {
+    private val player = ExoPlayer.Builder(context).build()
+
+    fun play(path: String, positionMs: Long = 0) {
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
+        player.prepare()
+        player.seekTo(positionMs)
+        player.playWhenReady = true
+    }
+
+    fun pause() = player.pause()
+
+    fun release() = player.release()
+}
+```
+
+- [ ] **Step 4: 运行通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.preview.*"`
+Expected: PASS。
+
+```bash
+git add android
+git commit -m "feat(m2): add preview debounce controller and media3 player"
+```
