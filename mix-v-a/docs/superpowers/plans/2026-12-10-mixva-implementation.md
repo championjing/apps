@@ -2408,3 +2408,296 @@ Expected: PASS。
 git add android
 git commit -m "feat(m2): add preview debounce controller and media3 player"
 ```
+
+---
+
+## Chunk 4a: M3 清理编排 + 发射器接口（验证 I/J/P/S）
+
+**产出：** `CleanupStore` 端口（供真实 repo 实现）、`EmitterRepository` 接口与模型、`CleanupUseCase`（单事务删库+去重登记待删→删文件、已导出未保存置 purged、草稿删除、发射器勾选删除与失败入队、审计裁剪）。编排可单测；SAF 实现与发射器重试消费（S）在 Chunk 4b。
+
+### Task 16: 发射器接口 + 清理端口 + 清理编排
+
+**Files:**
+- Create: `.../domain/emitter/EmitterRepository.kt`
+- Create: `.../domain/cleanup/CleanupStore.kt`
+- Create: `.../domain/cleanup/CleanupResult.kt`
+- Create: `.../domain/cleanup/CleanupUseCase.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/cleanup/CleanupUseCaseTest.kt`
+
+- [ ] **Step 1: 定义接口与模型**
+
+`.../domain/emitter/EmitterRepository.kt`：
+
+```kotlin
+package com.mixva.app.domain.emitter
+
+data class EmitterFile(val name: String, val uri: String, val sizeBytes: Long)
+data class EmitterStats(val fileCount: Int, val usedBytes: Long)
+
+interface EmitterRepository {
+    /** 返回 null 表示未连接/不可读。 */
+    suspend fun list(treeUri: String): List<EmitterFile>?
+    suspend fun delete(uri: String): Boolean
+    suspend fun stats(treeUri: String): EmitterStats?
+}
+```
+
+`.../domain/cleanup/CleanupStore.kt`：
+
+```kotlin
+package com.mixva.app.domain.cleanup
+
+import com.mixva.app.data.db.entity.CleanupRunEntity
+import com.mixva.app.data.db.entity.PendingDeletionEntity
+import com.mixva.app.data.db.entity.RecordEntity
+
+data class PendingInsert(val recordId: Long?, val target: String, val uri: String)
+
+interface CleanupStore {
+    suspend fun savedOlderThan(cutoff: Long): List<RecordEntity>
+    /** export_state='exported' AND save_state NOT IN ('saved','saving') AND local_uri IS NOT NULL。 */
+    suspend fun exportedUnsavedOlderThan(cutoff: Long): List<RecordEntity>
+    suspend fun draftsOlderThan(cutoff: Long): List<RecordEntity>
+    suspend fun pendingPrivateFor(recordIds: Set<Long>): List<PendingDeletionEntity>
+    suspend fun orphanPrivatePending(): List<PendingDeletionEntity>
+
+    /**
+     * 单事务：删除 [deleteIds]（级联 record_tags/save_ops）、清孤立 tags；
+     * 对 [purgeIds] 置 local_uri=NULL、local_uri_purged_at=now、export_state='failed'、save_state='pending'；
+     * 按 (target,uri) 去重插入 [inserts]（已存在的 URI 保留原行）。
+     */
+    suspend fun applyDeletions(deleteIds: Set<Long>, purgeIds: Set<Long>, inserts: List<PendingInsert>, now: Long)
+
+    suspend fun pendingByTarget(target: String): List<PendingDeletionEntity>
+    suspend fun deletePending(id: Long)
+    suspend fun logCleanup(run: CleanupRunEntity)
+    suspend fun trimCleanupRuns(keep: Int)
+    suspend fun recordIdBySourceUri(uri: String): Long?
+    suspend fun clearSourceUri(recordId: Long, now: Long)
+}
+```
+
+`.../domain/cleanup/CleanupResult.kt`：
+
+```kotlin
+package com.mixva.app.domain.cleanup
+
+data class CleanupResult(
+    val deletedRecords: Int,
+    val freedBytes: Long,
+    val emitterDeletedCount: Int,
+    val result: String
+)
+```
+
+- [ ] **Step 2: 写失败测试**
+
+`CleanupUseCaseTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.cleanup
+
+import com.mixva.app.data.db.entity.CleanupRunEntity
+import com.mixva.app.data.db.entity.PendingDeletionEntity
+import com.mixva.app.data.db.entity.RecordEntity
+import com.mixva.app.data.repo.FakeFileStore
+import com.mixva.app.domain.emitter.EmitterFile
+import com.mixva.app.domain.emitter.EmitterRepository
+import com.mixva.app.domain.emitter.EmitterStats
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class CleanupUseCaseTest {
+    private class FakeStore : CleanupStore {
+        var saved = mutableListOf<RecordEntity>()
+        var unsaved = mutableListOf<RecordEntity>()
+        var drafts = mutableListOf<RecordEntity>()
+        var privatePending = mutableListOf<PendingDeletionEntity>()
+        val deletedRecords = mutableSetOf<Long>()
+        val purged = mutableSetOf<Long>()
+        val pending = mutableListOf<PendingDeletionEntity>()
+        var audit: CleanupRunEntity? = null
+        var sourceMap = mutableMapOf<String, Long>()
+        var cleared = mutableSetOf<Long>()
+        override suspend fun savedOlderThan(cutoff: Long) = saved
+        override suspend fun exportedUnsavedOlderThan(cutoff: Long) = unsaved
+        override suspend fun draftsOlderThan(cutoff: Long) = drafts
+        override suspend fun pendingPrivateFor(recordIds: Set<Long>) = privatePending.filter { it.recordId in recordIds }
+        override suspend fun orphanPrivatePending() = privatePending.filter { it.recordId == null }
+        override suspend fun deleteRecords(ids: Set<Long>) { deletedRecords += ids }
+        override suspend fun applyDeletions(deleteIds: Set<Long>, purgeIds: Set<Long>, inserts: List<PendingInsert>, now: Long) {
+            deletedRecords += deleteIds
+            purged += purgeIds
+            inserts.forEach { ins ->
+                if (pending.none { it.target == ins.target && it.uri == ins.uri }) {
+                    pending += PendingDeletionEntity(recordId = ins.recordId, target = ins.target, uri = ins.uri, createdAt = now)
+                }
+            }
+        }
+        override suspend fun trimCleanupRuns(keep: Int) {}
+        override suspend fun pendingByTarget(target: String) = (privatePending + pending).filter { it.target == target }
+        override suspend fun deletePending(id: Long) {
+            pending.removeAll { it.id == id }
+            privatePending.removeAll { it.id == id }
+        }
+        override suspend fun logCleanup(run: CleanupRunEntity) { audit = run }
+        override suspend fun recordIdBySourceUri(uri: String) = sourceMap[uri]
+        override suspend fun clearSourceUri(recordId: Long, now: Long) { cleared += recordId }
+    }
+
+    private class FakeEmitter(var ok: Boolean = true) : EmitterRepository {
+        val deleted = mutableListOf<String>()
+        override suspend fun list(treeUri: String) = listOf(EmitterFile("a.wav", "e/a", 10))
+        override suspend fun delete(uri: String): Boolean { deleted += uri; return ok }
+        override suspend fun stats(treeUri: String) = EmitterStats(1, 10)
+    }
+
+    private fun rec(id: Long, local: String? = null) = RecordEntity(
+        id = id, fileName = "f$id.mp4", videoUri = "v$id", durationMs = 1000,
+        offsetMs = 0, localUri = local, createdAt = 1
+    )
+
+    private fun use(store: FakeStore, emitter: FakeEmitter, files: FakeFileStore) =
+        CleanupUseCase(store, emitter, files)
+
+    @Test fun `saved old records deleted and private files removed`() = runTest {
+        val s = FakeStore().apply {
+            saved += rec(1, "/p/1.mp4")
+            privatePending += PendingDeletionEntity(id = 9, recordId = 1, target = "private", uri = "/p/stale", createdAt = 1)
+        }
+        val files = FakeFileStore()
+        val r = use(s, FakeEmitter(), files).run(10, 100L, emptySet())
+        assertEquals(setOf(1L), s.deletedRecords)
+        assertTrue(files.deleted.contains("/p/stale"))
+        assertEquals("ok", r.result)
+        assertNotNull(s.audit)
+    }
+
+    @Test fun `exported unsaved is purged not deleted`() = runTest {
+        val s = FakeStore().apply { unsaved += rec(2, "/p/2.mp4") }
+        val files = FakeFileStore()
+        use(s, FakeEmitter(), files).run(10, 100L, emptySet())
+        assertEquals(setOf(2L), s.purged)
+        assertTrue(s.deletedRecords.isEmpty())
+        assertTrue(files.deleted.contains("/p/2.mp4"))
+    }
+
+    @Test fun `old draft is deleted`() = runTest {
+        val s = FakeStore().apply { drafts += rec(3, "/p/3.mp4") }
+        use(s, FakeEmitter(), FakeFileStore()).run(10, 100L, emptySet())
+        assertEquals(setOf(3L), s.deletedRecords)
+    }
+
+    @Test fun `selected emitter wav deleted and marked`() = runTest {
+        val s = FakeStore().apply { sourceMap["e/a"] = 7L }
+        val e = FakeEmitter()
+        val r = use(s, e, FakeFileStore()).run(10, 100L, setOf("e/a"))
+        assertEquals(listOf("e/a"), e.deleted)
+        assertEquals(setOf(7L), s.cleared)
+        assertEquals(1, r.emitterDeletedCount)
+    }
+
+    @Test fun `file delete failure yields partial and keeps pending`() = runTest {
+        val s = FakeStore().apply { unsaved += rec(4, "/p/4.mp4") }
+        val files = FakeFileStore().apply { failDelete = true }
+        val r = use(s, FakeEmitter(), files).run(10, 100L, emptySet())
+        assertEquals("partial", r.result)
+        assertTrue(s.pending.any { it.uri == "/p/4.mp4" })
+    }
+
+    @Test fun `emitter delete failure enqueues`() = runTest {
+        val s = FakeStore()
+        val r = use(s, FakeEmitter(ok = false), FakeFileStore()).run(10, 100L, setOf("e/a"))
+        assertEquals("partial", r.result)
+        assertTrue(s.pending.any { it.target == "emitter" && it.uri == "e/a" })
+    }
+}
+```
+
+- [ ] **Step 3: 运行确认失败**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.cleanup.CleanupUseCaseTest"`
+Expected: FAIL（类未定义）。
+
+- [ ] **Step 4: 实现清理编排**
+
+`.../domain/cleanup/CleanupUseCase.kt`：
+
+```kotlin
+package com.mixva.app.domain.cleanup
+
+import com.mixva.app.data.db.entity.CleanupRunEntity
+import com.mixva.app.data.repo.FileStore
+import com.mixva.app.domain.emitter.EmitterRepository
+
+class CleanupUseCase(
+    private val store: CleanupStore,
+    private val emitter: EmitterRepository,
+    private val files: FileStore
+) {
+    suspend fun run(cutoffDays: Int, now: Long, selectedEmitterUris: Set<String>): CleanupResult {
+        val cutoff = now - cutoffDays * 86_400_000L
+        val saved = store.savedOlderThan(cutoff)
+        val unsaved = store.exportedUnsavedOlderThan(cutoff)
+        val drafts = store.draftsOlderThan(cutoff)
+        val savedIds = saved.map { it.id }.toSet()
+
+        val captured = mutableSetOf<String>()
+        store.pendingPrivateFor(savedIds).forEach { captured += it.uri }
+        store.orphanPrivatePending().forEach { captured += it.uri }
+        (saved + unsaved + drafts).forEach { it.localUri?.let { u -> captured += u } }
+
+        val existingUris = (store.pendingPrivateFor(savedIds) + store.orphanPrivatePending()).map { it.uri }.toSet()
+        val inserts = captured.filter { it !in existingUris }.map { PendingInsert(null, "private", it) }
+
+        store.applyDeletions(savedIds + drafts.map { it.id }.toSet(), unsaved.map { it.id }.toSet(), inserts, now)
+
+        var partial = false
+        var freed = 0L
+        store.pendingByTarget("private").forEach { p ->
+            val size = java.io.File(p.uri).length()
+            if (files.delete(p.uri)) {
+                freed += size
+                store.deletePending(p.id)
+            } else partial = true
+        }
+
+        var emitterDeleted = 0
+        selectedEmitterUris.forEach { uri ->
+            if (emitter.delete(uri)) {
+                emitterDeleted++
+                store.recordIdBySourceUri(uri)?.let { store.clearSourceUri(it, now) }
+            } else {
+                store.applyDeletions(emptySet(), emptySet(), listOf(PendingInsert(null, "emitter", uri)), now)
+                partial = true
+            }
+        }
+
+        val result = if (partial) "partial" else "ok"
+        store.logCleanup(
+            CleanupRunEntity(
+                cutoffDays = cutoffDays,
+                deletedRecords = savedIds.size + drafts.size,
+                freedBytes = freed,
+                emitterDeletedCount = emitterDeleted,
+                result = result,
+                startedAt = now,
+                finishedAt = now
+            )
+        )
+        store.trimCleanupRuns(50)
+        return CleanupResult(savedIds.size + drafts.size, freed, emitterDeleted, result)
+    }
+}
+```
+
+- [ ] **Step 5: 运行通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.cleanup.*"`
+Expected: PASS（6 个用例）。
+
+```bash
+git add android
+git commit -m "feat(m3): add cleanup orchestration and emitter port"
+```
