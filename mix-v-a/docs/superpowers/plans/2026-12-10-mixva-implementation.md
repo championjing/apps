@@ -1587,3 +1587,408 @@ Expected: PASS。
 git add android
 git commit -m "feat(m2): add fft cross-correlation aligner with grade thresholds"
 ```
+
+---
+
+## Chunk 2b: M2 音视频流水线 + 导出编排（验证 L/M/Q）
+
+**产出：** `MediaPort`/`PcmPort` 接口、换轨命令构建（正/负偏移）、失败可重试分类、导出产物校验、FFmpegKit 实现与 PCM 提取。命令构建、命名、分类、编排均可单测；`ExportWorker`（unique work + 重试 + 进度）在 Chunk 4 装配，真实 FFmpeg 执行与 Worker 集成届时真机验证。
+
+### Task 11: MediaPort 接口 + 命令构建 + 重试分类 + 导出编排
+
+**Files:**
+- Create: `.../domain/media/MediaPort.kt`
+- Create: `.../domain/media/PcmPort.kt`
+- Create: `.../domain/export/ExportCommand.kt`
+- Create: `.../domain/export/RetryClassifier.kt`
+- Create: `.../domain/export/ExportOutcome.kt`
+- Create: `.../domain/export/ExportUseCase.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/export/ExportCommandTest.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/export/RetryClassifierTest.kt`
+- Test: `android/app/src/test/java/com/mixva/app/domain/export/ExportUseCaseTest.kt`
+
+- [ ] **Step 1: 写失败测试（命令与命名）**
+
+`ExportCommandTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.abs
+
+class ExportCommandTest {
+    @Test fun `zero offset pads audio`() {
+        val c = ExportCommand.build("v.mp4", "m.wav", 0, 10_000, "/o.mp4")
+        assertTrue(c.containsAll(listOf("-c:v", "copy", "-c:a", "aac", "-b:a", "320k")))
+        assertEquals("apad", c[c.indexOf("-af") + 1])
+        assertEquals("10.000", c[c.indexOf("-t") + 1])
+        assertFalse(c.contains("-shortest"))
+    }
+
+    @Test fun `positive offset uses adelay`() {
+        val c = ExportCommand.build("v.mp4", "m.wav", 12486, 10_000, "/o.mp4")
+        assertEquals("adelay=12486:all=1,apad", c[c.indexOf("-af") + 1])
+    }
+
+    @Test fun `negative offset seeks mic before input`() {
+        val c = ExportCommand.build("v.mp4", "m.wav", -800, 10_000, "/o.mp4")
+        val ssAt = c.indexOf("-ss")
+        assertTrue(ssAt > 0)
+        assertEquals("0.800", c[ssAt + 1])
+        assertTrue(ssAt < c.indexOf("m.wav"))
+        assertEquals("apad", c[c.indexOf("-af") + 1])
+    }
+
+    @Test fun `file name encodes sign and abs offset`() {
+        assertEquals("VID_1_mic_p0ms.mp4", ExportCommand.fileName("VID_1", 0))
+        assertEquals("VID_1_mic_p12486ms.mp4", ExportCommand.fileName("VID_1", 12486))
+        assertEquals("VID_1_mic_n800ms.mp4", ExportCommand.fileName("VID_1", -800))
+    }
+
+    @Test fun `command string quotes args with spaces`() {
+        val s = ExportCommand.toCommandString(listOf("-i", "/a b/v.mp4", "-y"))
+        assertEquals("'-i' '/a b/v.mp4' '-y'", s)
+    }
+}
+```
+
+- [ ] **Step 2: 运行确认失败**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.export.ExportCommandTest"`
+Expected: FAIL（类未定义）。
+
+- [ ] **Step 3: 实现命令构建**
+
+`.../domain/export/ExportCommand.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+import kotlin.math.abs
+import java.util.Locale
+
+object ExportCommand {
+    fun fileName(videoBase: String, offsetMs: Int): String {
+        val sign = if (offsetMs < 0) "n" else "p"
+        return "${videoBase}_mic_$sign${abs(offsetMs)}ms.mp4"
+    }
+
+    fun build(video: String, mic: String, offsetMs: Int, durationMs: Long, out: String): List<String> {
+        val seconds = String.format(Locale.US, "%.3f", durationMs / 1000.0)
+        val af = if (offsetMs > 0) "adelay=$offsetMs:all=1,apad" else "apad"
+        val cmd = mutableListOf("-y", "-i", video)
+        if (offsetMs < 0) {
+            cmd += "-ss"
+            cmd += String.format(Locale.US, "%.3f", abs(offsetMs) / 1000.0)
+        }
+        cmd += listOf("-i", mic, "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2",
+            "-af", af, "-t", seconds, out)
+        return cmd
+    }
+
+    fun toCommandString(args: List<String>): String = args.joinToString(" ") { "'${it.replace("'", "'\\''")}'" }
+}
+```
+
+- [ ] **Step 4: 运行确认通过**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.export.ExportCommandTest"`
+Expected: PASS（5 个用例）。
+
+- [ ] **Step 5: 写失败测试（重试分类）**
+
+`RetryClassifierTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class RetryClassifierTest {
+    @Test fun `io and space are retryable`() {
+        assertTrue(RetryClassifier.isRetryable("Input/output error"))
+        assertTrue(RetryClassifier.isRetryable("No space left on device"))
+        assertTrue(RetryClassifier.isRetryable("Permission denied on uri"))
+    }
+
+    @Test fun `codec and argument errors are not retryable`() {
+        assertFalse(RetryClassifier.isRetryable("Unknown encoder 'x'"))
+        assertFalse(RetryClassifier.isRetryable("Invalid argument"))
+        assertFalse(RetryClassifier.isRetryable("No such file or directory"))
+        assertFalse(RetryClassifier.isRetryable("Invalid data found when processing input"))
+        assertFalse(RetryClassifier.isRetryable("corrupt input"))
+        assertFalse(RetryClassifier.isRetryable("moov atom not found"))
+    }
+
+    @Test fun `unknown error defaults to retryable`() {
+        assertTrue(RetryClassifier.isRetryable("something odd happened"))
+    }
+}
+```
+
+- [ ] **Step 6: 实现分类与接口**
+
+`.../domain/export/RetryClassifier.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+object RetryClassifier {
+    private val nonRetryable = listOf(
+        "Unknown encoder", "Invalid argument", "No such file or directory",
+        "Decoder not found", "Unsupported codec",
+        "Invalid data", "corrupt", "moov atom not found"
+    )
+    fun isRetryable(message: String): Boolean = nonRetryable.none { message.contains(it, ignoreCase = true) }
+}
+```
+
+`.../domain/media/MediaPort.kt`：
+
+```kotlin
+package com.mixva.app.domain.media
+
+data class MediaResult(val ok: Boolean, val error: String? = null, val retryable: Boolean = false)
+data class ProbeInfo(val durationMs: Long, val hasAudio: Boolean)
+
+interface MediaPort {
+    suspend fun run(args: List<String>, durationMs: Long = 0, onProgress: (Int) -> Unit = {}): MediaResult
+    suspend fun probe(path: String): ProbeInfo?
+}
+```
+
+`.../domain/media/PcmPort.kt`：
+
+```kotlin
+package com.mixva.app.domain.media
+
+interface PcmPort {
+    /** 解码 [startMs, endMs) 为 16kHz 单声道 16-bit PCM。 */
+    suspend fun extract(path: String, startMs: Long, endMs: Long): ShortArray?
+    suspend fun hasAudio(path: String): Boolean
+}
+```
+
+`.../domain/export/ExportOutcome.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+sealed interface ExportOutcome {
+    data class Exported(val path: String) : ExportOutcome
+    data class Failed(val message: String, val retryable: Boolean) : ExportOutcome
+}
+```
+
+- [ ] **Step 7: 写失败测试（编排与产物校验）**
+
+`ExportUseCaseTest.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+import com.mixva.app.domain.media.MediaPort
+import com.mixva.app.domain.media.MediaResult
+import com.mixva.app.domain.media.ProbeInfo
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class ExportUseCaseTest {
+    private class FakeMedia : MediaPort {
+        var result = MediaResult(true)
+        var probeInfo: ProbeInfo? = ProbeInfo(10_000, true)
+        val commands = mutableListOf<List<String>>()
+        override suspend fun run(args: List<String>, durationMs: Long, onProgress: (Int) -> Unit): MediaResult {
+            commands += args; onProgress(50); return result
+        }
+        override suspend fun probe(path: String): ProbeInfo? = probeInfo
+    }
+
+    private fun input(offset: Int = 0) = ExportInput(
+        recordId = 1, videoPath = "/v.mp4", micPath = "/m.wav",
+        offsetMs = offset, durationMs = 10_000, videoBaseName = "VID_1"
+    )
+
+    @Test fun `success writes expected output path`() = runTest {
+        val media = FakeMedia()
+        val out = ExportUseCase(media, "/out").export(input(12486)) {}
+        assertTrue(out is ExportOutcome.Exported)
+        assertEquals("/out/VID_1_mic_p12486ms.mp4", (out as ExportOutcome.Exported).path)
+        assertEquals("adelay=12486:all=1,apad", media.commands.single().let { it[it.indexOf("-af") + 1] })
+    }
+
+    @Test fun `ffmpeg failure is classified`() = runTest {
+        val media = FakeMedia().apply { result = MediaResult(false, "No space left on device", true) }
+        val out = ExportUseCase(media, "/out").export(input()) {}
+        assertTrue(out is ExportOutcome.Failed)
+        assertTrue((out as ExportOutcome.Failed).retryable)
+    }
+
+    @Test fun `probe mismatch fails validation`() = runTest {
+        val media = FakeMedia().apply { probeInfo = null }
+        val out = ExportUseCase(media, "/out").export(input()) {}
+        assertTrue(out is ExportOutcome.Failed)
+        assertTrue((out as ExportOutcome.Failed).retryable)
+    }
+}
+```
+
+- [ ] **Step 8: 实现导出编排**
+
+`.../domain/export/ExportUseCase.kt`：
+
+```kotlin
+package com.mixva.app.domain.export
+
+import com.mixva.app.domain.media.MediaPort
+import kotlin.math.abs
+
+data class ExportInput(
+    val recordId: Long, val videoPath: String, val micPath: String,
+    val offsetMs: Int, val durationMs: Long, val videoBaseName: String
+)
+
+class ExportUseCase(private val media: MediaPort, private val outputDir: String) {
+    suspend fun export(input: ExportInput, onProgress: (Int) -> Unit): ExportOutcome {
+        val name = ExportCommand.fileName(input.videoBaseName, input.offsetMs)
+        val out = "$outputDir/$name"
+        val args = ExportCommand.build(input.videoPath, input.micPath, input.offsetMs, input.durationMs, out)
+        val r = media.run(args, input.durationMs, onProgress)
+        if (!r.ok) return ExportOutcome.Failed(r.error ?: "export failed", r.retryable)
+        val probe = media.probe(out)
+        if (probe == null || probe.durationMs <= 0 || abs(probe.durationMs - input.durationMs) > 1500) {
+            return ExportOutcome.Failed("output validation failed", retryable = true)
+        }
+        return ExportOutcome.Exported(out)
+    }
+}
+```
+
+- [ ] **Step 9: 运行确认通过并提交**
+
+Run: `cd android && ./gradlew :app:testDebugUnitTest --tests "com.mixva.app.domain.export.*"`
+Expected: PASS（11 个用例）。
+
+```bash
+git add android
+git commit -m "feat(m2): add export command builder, retry classifier and orchestration"
+```
+
+### Task 12: FFmpegKit 实现 + PCM 提取
+
+**Files:**
+- Modify: `android/app/build.gradle.kts`（依赖）
+- Create: `.../media/FfmpegMediaEngine.kt`
+- Create: `.../media/RawPcmExtractor.kt`
+- Test: 无（真实 FFmpeg 在装配后真机验证）
+
+- [ ] **Step 1: 加依赖**
+
+`app/libs/` 放入 `ffmpeg-kit-session-6.0-2.aar`、`ffmpeg-kit-6.0-2.aar`、`ffmpeg-kit-full-6.0-2.aar`（`full` 依赖基础 `ffmpeg-kit`，基础包再依赖 `session`；只放 full 会缺 `FFmpegKit/ReturnCode/FFprobeKit` 类）。`app/build.gradle.kts` dependencies 追加：
+
+```kotlin
+implementation(files("libs/ffmpeg-kit-session-6.0-2.aar"))
+implementation(files("libs/ffmpeg-kit-6.0-2.aar"))
+implementation(files("libs/ffmpeg-kit-full-6.0-2.aar"))
+implementation("androidx.work:work-runtime-ktx:2.9.1")
+implementation("androidx.media3:media3-exoplayer:1.4.1")
+implementation("androidx.media3:media3-ui:1.4.1")
+```
+
+- [ ] **Step 2: 实现 FFmpeg 封装**
+
+`.../media/FfmpegMediaEngine.kt`：
+
+```kotlin
+package com.mixva.app.media
+
+import android.content.Context
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.FFprobeKit
+import com.arthenica.ffmpegkit.ReturnCode
+import com.mixva.app.domain.export.RetryClassifier
+import com.mixva.app.domain.media.MediaPort
+import com.mixva.app.domain.media.MediaResult
+import com.mixva.app.domain.media.ProbeInfo
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+class FfmpegMediaEngine(@Suppress("unused") private val context: Context) : MediaPort {
+    override suspend fun run(args: List<String>, durationMs: Long, onProgress: (Int) -> Unit): MediaResult =
+        suspendCancellableCoroutine { cont ->
+            val session = FFmpegKit.executeWithArgumentsAsync(args.toTypedArray(), { s ->
+                val code = s.returnCode
+                if (ReturnCode.isSuccess(code)) {
+                    if (cont.isActive) cont.resume(MediaResult(true))
+                } else {
+                    val msg = s.failStackTrace ?: s.output ?: "ffmpeg failed"
+                    if (cont.isActive) cont.resume(MediaResult(false, msg, RetryClassifier.isRetryable(msg)))
+                }
+            }, { _ -> }, { stat ->
+                val pct = if (durationMs > 0) (stat.time * 100 / durationMs).coerceIn(0, 99).toInt() else 0
+                if (cont.isActive) onProgress(pct)
+            })
+            cont.invokeOnCancellation { FFmpegKit.cancel(session.sessionId) }
+        }
+
+    override suspend fun probe(path: String): ProbeInfo? = suspendCancellableCoroutine { cont ->
+        FFprobeKit.getMediaInformationAsync(path) { session ->
+            val info = session.mediaInformation
+            val duration = info?.duration?.toDoubleOrNull()?.let { (it * 1000).toLong() } ?: 0L
+            val hasAudio = info?.streams?.any { it.type == "audio" } == true
+            val result = if (info == null) null else ProbeInfo(duration, hasAudio)
+            if (cont.isActive) cont.resume(result)
+        }
+    }
+}
+```
+
+`.../media/RawPcmExtractor.kt`：
+
+```kotlin
+package com.mixva.app.media
+
+import com.mixva.app.domain.media.MediaPort
+import com.mixva.app.domain.media.PcmPort
+import java.io.File
+import java.util.Locale
+
+class RawPcmExtractor(private val media: MediaPort, private val cacheDir: File) : PcmPort {
+    override suspend fun hasAudio(path: String): Boolean = media.probe(path)?.hasAudio == true
+
+    override suspend fun extract(path: String, startMs: Long, endMs: Long): ShortArray? {
+        val out = File(cacheDir, "pcm_${System.nanoTime()}.raw")
+        val args = mutableListOf("-y", "-ss", String.format(Locale.US, "%.3f", startMs / 1000.0), "-i", path,
+            "-t", String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0),
+            "-ac", "1", "-ar", "16000", "-f", "s16le", out.absolutePath)
+        return try {
+            if (!media.run(args, endMs - startMs).ok) return null
+            val bytes = out.readBytes()
+            ShortArray(bytes.size / 2) { i ->
+                ((bytes[i * 2].toInt() and 0xFF) or (bytes[i * 2 + 1].toInt() shl 8)).toShort()
+            }
+        } finally {
+            out.delete()
+        }
+    }
+}
+```
+
+- [ ] **Step 3: 编译**
+
+Run: `cd android && ./gradlew :app:compileDebugKotlin`
+Expected: BUILD SUCCESSFUL。
+
+> `ExportWorker` 与 `MixVaApp.container` 装配（`pathResolver`、`RecordRepository.markExported`/`setExportProgress`、work 入队）依赖后续里程碑组件，放到 Chunk 4 的装配 Task 实现，避免本 Chunk 引用未定义符号导致编译失败。Task 11 单测已覆盖命令/编排/校验；真实 FFmpeg 执行与 L/M/Q 手工回归在 Chunk 4 装配后执行。
+
+- [ ] **Step 4: 提交**
+
+```bash
+git add android
+git commit -m "feat(m2): add ffmpeg media engine and pcm extractor"
+```
