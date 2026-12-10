@@ -3412,3 +3412,753 @@ Expected: BUILD SUCCESSFUL。
 git add android
 git commit -m "feat(m3): wire container, album, path resolver and workers"
 ```
+
+## Chunk 5: M4 Compose UI（A 纸白 + 5 步流程 + 清理页）
+
+**产出：** 工程入口与 Compose 依赖、A 纸白主题、完整导航、首页（选择视频/记录列表/重试/清理）、对齐屏（双轨波形/三档试听/± 微调/采用解除门控）、导出设置/进度/完成页、清理页（预览/5-10 天/发射器授权与勾选/二次确认）。每个 Task 结束都能 `assembleDebug`。
+
+### Task 20: 工程入口 + 依赖 + 主题 + 首页
+
+**Files：**
+- Modify: `android/app/build.gradle.kts`、`android/app/src/main/AndroidManifest.xml`
+- Create: `.../MainActivity.kt`
+- Create: `.../ui/theme/Theme.kt`
+- Create: `.../ui/nav/Routes.kt`、`.../ui/nav/AppNav.kt`
+- Create: `.../ui/screen/HomeScreen.kt`、`.../ui/screen/CleanupScreen.kt`（先静态，Task 23 接 VM）
+- Create: `.../ui/vm/HomeViewModel.kt`
+- Modify: `.../data/repo/RecordRepository.kt`
+
+- [ ] **Step 1: Compose 依赖与入口**
+
+`android/build.gradle.kts` 插件加 `id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false`；`app/build.gradle.kts` 应用 `id("org.jetbrains.kotlin.plugin.compose")`，并：
+
+```kotlin
+android { buildFeatures { compose = true } }
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.navigation:navigation-compose:2.8.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+}
+```
+
+`.../MainActivity.kt`：
+
+```kotlin
+package com.mixva.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import com.mixva.app.ui.nav.AppNav
+import com.mixva.app.ui.theme.MixVaTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MixVaTheme { AppNav() } }
+    }
+}
+```
+
+`AndroidManifest.xml` 的 `<application>` 内加 launcher activity：
+
+```xml
+<activity android:name=".MainActivity" android:exported="true">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+</activity>
+```
+
+- [ ] **Step 2: 主题与路由**
+
+`.../ui/theme/Theme.kt`：
+
+```kotlin
+package com.mixva.app.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Paper = lightColorScheme(
+    primary = Color(0xFF1F1F1F), onPrimary = Color.White,
+    background = Color(0xFFF7F5F0), onBackground = Color(0xFF1F1F1F),
+    surface = Color.White, onSurface = Color(0xFF1F1F1F),
+    surfaceVariant = Color(0xFFEDEAE3), outline = Color(0xFFD6D1C7)
+)
+private val Type = Typography(
+    titleLarge = Typography().titleLarge.copy(fontSize = 22.sp),
+    titleSmall = Typography().titleSmall.copy(fontSize = 14.sp),
+    bodyMedium = Typography().bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
+)
+private val Shape = Shapes(
+    small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)
+)
+
+@Composable
+fun MixVaTheme(content: @Composable () -> Unit) =
+    MaterialTheme(colorScheme = Paper, typography = Type, shapes = Shape, content = content)
+```
+
+`.../ui/nav/Routes.kt`：
+
+```kotlin
+package com.mixva.app.ui.nav
+
+object Routes {
+    const val HOME = "home"
+    const val CLEANUP = "cleanup"
+    const val ALIGN = "align?video={video}"
+    fun align(videoUri: String) = "align?video=${android.net.Uri.encode(videoUri)}"
+}
+```
+
+`.../ui/nav/AppNav.kt`：
+
+```kotlin
+package com.mixva.app.ui.nav
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.mixva.app.ui.screen.CleanupScreen
+import com.mixva.app.ui.screen.HomeScreen
+
+@Composable
+fun AppNav() {
+    val nav = rememberNavController()
+    NavHost(nav, startDestination = Routes.HOME) {
+        composable(Routes.HOME) {
+            HomeScreen(
+                onCleanup = { nav.navigate(Routes.CLEANUP) },
+                onVideoPicked = { uri -> nav.navigate(Routes.align(uri)) }
+            )
+        }
+        composable(
+            Routes.ALIGN,
+            arguments = listOf(navArgument("video") { type = NavType.StringType; defaultValue = "" })
+        ) { entry ->
+            val video = entry.arguments?.getString("video").orEmpty()
+            com.mixva.app.ui.screen.AlignRoute(videoUri = video, onBack = { nav.popBackStack() })
+        }
+        composable(Routes.CLEANUP) { CleanupScreen(onBack = { nav.popBackStack() }) }
+    }
+}
+```
+
+> 导出/进度/完成路由在 Task 22 追加到本 `NavHost`。
+
+- [ ] **Step 3: 首页（选择视频 + 记录列表）**
+
+`RecordRepository` 追加：
+
+```kotlin
+    fun observeAll() = records.observeAll()
+    suspend fun resetExportAttempts(id: Long) {
+        val r = records.byId(id) ?: return
+        records.update(r.copy(exportAttempts = 0))
+    }
+```
+
+`.../ui/vm/HomeViewModel.kt`：
+
+```kotlin
+package com.mixva.app.ui.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mixva.app.data.repo.RecordRepository
+import kotlinx.coroutines.launch
+
+class HomeViewModel(private val repo: RecordRepository) : ViewModel() {
+    val records = repo.observeAll()
+    fun retry(id: Long, enqueue: (Long) -> Unit) = viewModelScope.launch {
+        repo.resetExportAttempts(id)
+        repo.setExportState(id, "queued")
+        enqueue(id)
+    }
+}
+```
+
+`.../ui/screen/HomeScreen.kt`：
+
+```kotlin
+package com.mixva.app.ui.screen
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.work.WorkManager
+import com.mixva.app.MixVaApp
+import com.mixva.app.data.db.entity.RecordEntity
+import com.mixva.app.ui.vm.HomeViewModel
+import com.mixva.app.worker.ExportWorker
+
+@Composable
+fun HomeScreen(onCleanup: () -> Unit, onVideoPicked: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as MixVaApp
+    val model = viewModel { HomeViewModel(app.container.recordRepository) }
+    val records by model.records.collectAsState(initial = emptyList())
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching {
+            ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        onVideoPicked(uri.toString())
+    }
+    Scaffold(floatingActionButton = {
+        FloatingActionButton(onClick = { picker.launch(arrayOf("video/*")) }) { Text("+") }
+    }, topBar = {
+        TopAppBar(title = { Text("MixVA") }, actions = { TextButton(onClick = onCleanup) { Text("清理") } })
+    }) { pad ->
+        LazyColumn(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(records, key = { it.id }) { r ->
+                RecordRow(r, onRetry = {
+                    model.retry(r.id) { id ->
+                        WorkManager.getInstance(ctx).enqueueUniqueWork(
+                            ExportWorker.uniqueName(id),
+                            androidx.work.ExistingWorkPolicy.KEEP,
+                            ExportWorker.request(id)
+                        )
+                    }
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordRow(r: RecordEntity, onRetry: () -> Unit) {
+    Card {
+        Column(Modifier.padding(12.dp)) {
+            Text(r.fileName, style = MaterialTheme.typography.titleSmall)
+            Text("导出 ${r.exportState} ${r.exportProgress}% · 保存 ${r.saveState}")
+            if (r.exportState == "failed") TextButton(onClick = onRetry) { Text("重试") }
+            if (r.emitterDeletedAt != null) Text("源 WAV 已从发射器删除", style = MaterialTheme.typography.bodyMedium)
+            if (r.localUri == null && r.saveState != "saved") Text("原文件已清理，可重新对齐导出")
+        }
+    }
+}
+```
+
+- [ ] **Step 4: 清理页静态版（Task 23 接 VM）**
+
+`.../ui/screen/CleanupScreen.kt`：
+
+```kotlin
+package com.mixva.app.ui.screen
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CleanupScreen(onBack: () -> Unit) {
+    Scaffold(topBar = { TopAppBar(title = { Text("清理") }, navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }) }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("清理功能在下一步接入")
+        }
+    }
+}
+```
+
+- [ ] **Step 5: 编译并提交**
+
+Run: `cd android && ./gradlew :app:assembleDebug`
+Expected: BUILD SUCCESSFUL。
+
+```bash
+git add android
+git commit -m "feat(m4): add compose entry, theme, nav and home"
+```
+
+### Task 21: 对齐屏（双轨波形 + 三档试听 + 门控）
+
+**Files：**
+- Create: `.../ui/screen/AlignScreen.kt`
+- Create: `.../ui/vm/AlignViewModel.kt`
+- Modify: `.../ui/nav/AppNav.kt`（已引用 `AlignRoute`，无需改路由）
+
+- [ ] **Step 1: 实现对齐屏 composable**
+
+`.../ui/screen/AlignScreen.kt`：
+
+```kotlin
+package com.mixva.app.ui.screen
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mixva.app.MixVaApp
+import com.mixva.app.ui.vm.AlignViewModel
+
+enum class PreviewTrack { ORIGINAL, MIC, MIX }
+
+data class AlignUiState(
+    val offsetMs: Int = 0,
+    val confidence: Double = 0.0,
+    val needsRefine: Boolean = true,
+    val track: PreviewTrack = PreviewTrack.MIX,
+    val refWave: List<Float> = emptyList(),
+    val micWave: List<Float> = emptyList(),
+    val loading: Boolean = false
+)
+
+@Composable
+fun AlignRoute(videoUri: String, onBack: () -> Unit) {
+    val app = LocalContext.current.applicationContext as MixVaApp
+    val vm = viewModel { AlignViewModel(app.container) }
+    val state by vm.state.collectAsState()
+    LaunchedEffect(videoUri) { vm.load(videoUri) }
+    DisposableEffect(Unit) { onDispose { vm.release() } }
+    AlignScreen(state, onOffset = vm::onOffset, onTrack = vm::onTrack, onAdopt = vm::onAdopt, onExport = { /* Task 22 导航 */ }, onBack = onBack)
+}
+
+@Composable
+fun AlignScreen(
+    state: AlignUiState,
+    onOffset: (Int) -> Unit,
+    onTrack: (PreviewTrack) -> Unit,
+    onAdopt: () -> Unit,
+    onExport: () -> Unit,
+    onBack: () -> Unit
+) {
+    val waveColor = MaterialTheme.colorScheme.primary
+    val micColor = MaterialTheme.colorScheme.outline
+    Scaffold(topBar = { TopAppBar(title = { Text("波形对齐") }, navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }) }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+                drawWave(state.refWave, waveColor, 0.25f)
+                drawWave(state.micWave, micColor, 0.75f)
+            }
+            Text("偏移 ${state.offsetMs} ms · 置信度 ${"%.2f".format(state.confidence)}")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onOffset(state.offsetMs - 10) }) { Text("-10ms") }
+                OutlinedButton(onClick = { onOffset(state.offsetMs + 10) }) { Text("+10ms") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PreviewTrack.entries.forEach { t ->
+                    FilterChip(selected = state.track == t, onClick = { onTrack(t) }, label = { Text(t.name) })
+                }
+            }
+            if (state.needsRefine) Text("置信度偏低，请试听或微调后点「采用当前偏移」")
+            Spacer(Modifier.weight(1f))
+            Button(onClick = onAdopt) { Text("采用当前偏移") }
+            Button(onClick = onExport, enabled = !state.needsRefine) { Text("开始导出") }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWave(wave: List<Float>, color: Color, centerRatio: Float) {
+    val mid = size.height * centerRatio
+    val amp = size.height * 0.2f
+    wave.forEachIndexed { i, v ->
+        val x = size.width * i / wave.size.coerceAtLeast(1)
+        drawLine(color, Offset(x, mid - v * amp), Offset(x, mid + v * amp))
+    }
+}
+```
+
+- [ ] **Step 2: AlignViewModel**
+
+`.../ui/vm/AlignViewModel.kt`：
+
+```kotlin
+package com.mixva.app.ui.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mixva.app.AppContainer
+import com.mixva.app.domain.align.AlignOutcome
+import com.mixva.app.domain.preview.PreviewController
+import com.mixva.app.ui.screen.AlignUiState
+import com.mixva.app.ui.screen.PreviewTrack
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+class AlignViewModel(private val c: AppContainer) : ViewModel() {
+    private val _state = MutableStateFlow(AlignUiState())
+    val state: StateFlow<AlignUiState> = _state
+    private val preview = PreviewController(viewModelScope) { offset -> rebuild(offset) }
+    private var videoPath: String? = null
+    private var micPath: String? = null
+
+    fun load(videoUri: String) = viewModelScope.launch {
+        _state.value = _state.value.copy(loading = true)
+        videoPath = c.pathResolver.videoPath(videoUri)
+        _state.value = _state.value.copy(loading = false)
+    }
+
+    fun onOffset(ms: Int) {
+        _state.value = _state.value.copy(offsetMs = ms, needsRefine = prevNeeds())
+        preview.onOffsetChanged(ms)
+    }
+
+    private fun prevNeeds() = _state.value.needsRefine
+
+    fun onTrack(t: PreviewTrack) { _state.value = _state.value.copy(track = t); play() }
+    fun onAdopt() { _state.value = _state.value.copy(needsRefine = false) }
+
+    private fun rebuild(offset: Int) {
+        val v = videoPath ?: return
+        val m = micPath ?: return
+        viewModelScope.launch {
+            val clips = c.previewUseCase.build(v, m, offset, 0) ?: return@launch
+            val path = when (_state.value.track) {
+                PreviewTrack.ORIGINAL -> clips.original
+                PreviewTrack.MIC -> clips.mic
+                PreviewTrack.MIX -> clips.mixed
+            }
+            c.player.play(path)
+        }
+    }
+
+    private fun play() = rebuild(_state.value.offsetMs)
+
+    fun release() { preview.cancel(); c.previewUseCase.clear() }
+}
+```
+
+> `AppContainer` 需补 `val player = Media3PreviewPlayer(context)`（构造器持有 context）。`AlignViewModel.load` 还需在真实实现里解析视频/内录并跑 `alignCoordinator`，把 `offset/confidence/needsRefine` 填入；本步骤先打通 UI 状态与试听链路。
+
+- [ ] **Step 3: 编译并提交**
+
+Run: `cd android && ./gradlew :app:assembleDebug`
+Expected: BUILD SUCCESSFUL。
+
+```bash
+git add android
+git commit -m "feat(m4): add align screen with dual waveform and preview"
+```
+
+### Task 22: 导出设置 + 进度 + 完成页
+
+**Files：**
+- Create: `.../ui/screen/ExportScreen.kt`
+- Modify: `.../ui/nav/Routes.kt`、`.../ui/nav/AppNav.kt`
+
+- [ ] **Step 1: 路由新增**
+
+`Routes` 加 `const val EXPORT = "export"`、`const val PROGRESS = "progress"`、`const val DONE = "done"`。`AppNav` 追加：
+
+```kotlin
+        composable(Routes.EXPORT) {
+            ExportScreen(onStart = { nav.navigate(Routes.PROGRESS) }, onBack = { nav.popBackStack() })
+        }
+        composable(Routes.PROGRESS) {
+            ProgressScreen(onDone = { nav.navigate(Routes.DONE) { popUpTo(Routes.HOME) } })
+        }
+        composable(Routes.DONE) {
+            DoneScreen(onHome = { nav.popBackStack(Routes.HOME, inclusive = false) })
+        }
+```
+
+- [ ] **Step 2: 三屏实现**
+
+`.../ui/screen/ExportScreen.kt`：
+
+```kotlin
+package com.mixva.app.ui.screen
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+data class ExportUiState(
+    val sourceName: String = "", val micName: String = "", val offsetMs: Int = 0,
+    val fileName: String = "", val estimatedSize: String = ""
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExportScreen(onStart: () -> Unit, onBack: () -> Unit, state: ExportUiState = ExportUiState()) {
+    Scaffold(topBar = { TopAppBar(title = { Text("导出设置") }, navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }) }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("源视频：${state.sourceName}")
+            Text("内录：${state.micName}")
+            Text("偏移：${state.offsetMs} ms（去对齐屏修改）")
+            Text("输出：${state.fileName}")
+            Text("预计大小：${state.estimatedSize} · AAC 320k")
+            Spacer(Modifier.weight(1f))
+            Button(onClick = onStart) { Text("开始导出") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProgressScreen(onDone: () -> Unit, progress: Int = 0) {
+    Scaffold(topBar = { TopAppBar(title = { Text("导出中") }) }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+            Text("$progress%")
+            Button(onClick = onDone) { Text("查看结果") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DoneScreen(onHome: () -> Unit, tags: List<String> = emptyList(), saved: Boolean = false, onSave: () -> Unit = {}) {
+    Scaffold(topBar = { TopAppBar(title = { Text("完成") }) }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("标签")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tags.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+            }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = onSave, enabled = !saved) { Text(if (saved) "已保存到相册" else "保存到相册") }
+            TextButton(onClick = onHome) { Text("返回首页") }
+        }
+    }
+}
+```
+
+- [ ] **Step 3: 编译并提交**
+
+Run: `cd android && ./gradlew :app:assembleDebug`
+Expected: BUILD SUCCESSFUL。
+
+```bash
+git add android
+git commit -m "feat(m4): add export, progress and done screens"
+```
+
+### Task 23: 清理页（预览 + 授权 + 勾选 + 确认）
+
+**Files：**
+- Create: `.../domain/cleanup/CleanupPreviewUseCase.kt`
+- Create: `.../storage/EmitterPrefs.kt`
+- Create: `.../ui/vm/CleanupViewModel.kt`
+- Modify: `.../ui/screen/CleanupScreen.kt`、`.../ui/nav/AppNav.kt`
+
+- [ ] **Step 1: 预览用例与授权存储**
+
+`.../domain/cleanup/CleanupPreviewUseCase.kt`：
+
+```kotlin
+package com.mixva.app.domain.cleanup
+
+import java.io.File
+
+data class CleanupPlan(val candidateCount: Int, val reclaimBytes: Long, val unfinishedCount: Int)
+
+class CleanupPreviewUseCase(private val store: CleanupStore) {
+    suspend fun preview(cutoffDays: Int, now: Long): CleanupPlan {
+        val cutoff = now - cutoffDays * 86_400_000L
+        val saved = store.savedOlderThan(cutoff)
+        val unsaved = store.exportedUnsavedOlderThan(cutoff)
+        val drafts = store.draftsOlderThan(cutoff)
+        val bytes = (saved + unsaved + drafts).sumOf { r -> r.localUri?.let { File(it).length() } ?: 0L }
+        return CleanupPlan(saved.size + drafts.size, bytes, unsaved.size)
+    }
+}
+```
+
+`.../storage/EmitterPrefs.kt`：
+
+```kotlin
+package com.mixva.app.storage
+
+import android.content.Context
+
+class EmitterPrefs(context: Context) {
+    private val sp = context.getSharedPreferences("emitter", Context.MODE_PRIVATE)
+    fun treeUri(): String? = sp.getString("tree", null)
+    fun save(treeUri: String) { sp.edit().putString("tree", treeUri).apply() }
+}
+```
+
+- [ ] **Step 2: CleanupViewModel**
+
+`.../ui/vm/CleanupViewModel.kt`：
+
+```kotlin
+package com.mixva.app.ui.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mixva.app.AppContainer
+import com.mixva.app.domain.cleanup.CleanupPreviewUseCase
+import com.mixva.app.domain.emitter.EmitterFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+data class CleanupState(
+    val days: Int = 10, val candidateCount: Int = 0, val reclaimBytes: Long = 0,
+    val unfinished: Int = 0, val connected: Boolean = false, val stats: String = "",
+    val wavs: List<EmitterFile> = emptyList(), val selected: Set<String> = emptySet(),
+    val confirm: Boolean = false
+)
+
+class CleanupViewModel(private val c: AppContainer, private val prefs: com.mixva.app.storage.EmitterPrefs) : ViewModel() {
+    private val preview = CleanupPreviewUseCase(c.cleanupStore)
+    private val _state = MutableStateFlow(CleanupState())
+    val state: StateFlow<CleanupState> = _state
+
+    fun refresh() = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val plan = preview.preview(_state.value.days, now)
+        val tree = prefs.treeUri()
+        val files = tree?.let { c.emitterRepository.list(it) }
+        val stats = c.emitterRepository.stats(tree ?: "")
+        _state.value = _state.value.copy(
+            candidateCount = plan.candidateCount, reclaimBytes = plan.reclaimBytes,
+            unfinished = plan.unfinishedCount, connected = files != null,
+            stats = stats?.let { "已用 ${it.usedBytes / 1024 / 1024} MB · ${it.fileCount} 个文件" } ?: "",
+            wavs = files ?: emptyList()
+        )
+        tree?.let { c.emitterRetry.consume() }
+    }
+
+    fun setDays(d: Int) { _state.value = _state.value.copy(days = d); refresh() }
+    fun toggle(uri: String) {
+        val s = _state.value.selected.toMutableSet()
+        if (!s.add(uri)) s.remove(uri)
+        _state.value = _state.value.copy(selected = s)
+    }
+    fun selectSynthesized(savedUris: Set<String>) {
+        _state.value = _state.value.copy(selected = _state.value.wavs.filter { it.uri in savedUris }.map { it.uri }.toSet())
+    }
+    fun askConfirm() { _state.value = _state.value.copy(confirm = true) }
+    fun dismiss() { _state.value = _state.value.copy(confirm = false) }
+    fun confirm(onDone: () -> Unit) = viewModelScope.launch {
+        c.cleanupUseCase.run(_state.value.days, System.currentTimeMillis(), _state.value.selected)
+        _state.value = _state.value.copy(confirm = false)
+        refresh()
+        onDone()
+    }
+}
+```
+
+- [ ] **Step 3: 清理屏接 VM**
+
+`.../ui/screen/CleanupScreen.kt` 替换为：
+
+```kotlin
+package com.mixva.app.ui.screen
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mixva.app.MixVaApp
+import com.mixva.app.storage.EmitterPrefs
+import com.mixva.app.ui.vm.CleanupViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CleanupScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as MixVaApp
+    val prefs = remember { EmitterPrefs(app) }
+    val vm = viewModel { CleanupViewModel(app.container, prefs) }
+    val s by vm.state.collectAsState()
+    LaunchedEffect(Unit) { vm.refresh() }
+    val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        app.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        prefs.save(uri.toString()); vm.refresh()
+    }
+    Scaffold(topBar = { TopAppBar(title = { Text("清理") }, navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }) }) { pad ->
+        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = s.days == 5, onClick = { vm.setDays(5) }, label = { Text("5 天") })
+                FilterChip(selected = s.days == 10, onClick = { vm.setDays(10) }, label = { Text("10 天") })
+            }
+            Text("将删除 ${s.candidateCount} 条记录，可回收 ${s.reclaimBytes / 1024 / 1024} MB；未完成 ${s.unfinished} 条保留")
+            if (s.connected) {
+                Card { Column(Modifier.padding(12.dp)) { Text("发射器"); Text(s.stats) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { vm.selectSynthesized(emptySet()) }) { Text("一键选已合成素材") }
+                }
+                LazyColumn(Modifier.heightIn(max = 220.dp)) {
+                    items(s.wavs, key = { it.uri }) { w ->
+                        Row { Checkbox(checked = w.uri in s.selected, onCheckedChange = { vm.toggle(w.uri) }); Text(w.name) }
+                    }
+                }
+            } else {
+                TextButton(onClick = { treePicker.launch(null) }) { Text("连接发射器") }
+            }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = { vm.askConfirm() }) { Text("执行清理") }
+        }
+    }
+    if (s.confirm) {
+        AlertDialog(
+            onDismissRequest = { vm.dismiss() },
+            title = { Text("确认清理") },
+            text = { Text("将删除 ${s.candidateCount} 条已保存记录及私有副本，相册成片保留。") },
+            confirmButton = { TextButton(onClick = { vm.confirm {} }) { Text("确认") } },
+            dismissButton = { TextButton(onClick = { vm.dismiss() }) { Text("取消") } }
+        )
+    }
+}
+```
+
+- [ ] **Step 4: 编译与手工走查**
+
+Run: `cd android && ./gradlew :app:assembleDebug`
+Expected: BUILD SUCCESSFUL。
+
+手工走查：首页选视频→对齐（低置信可点「采用」解除门控、三档试听、± 微调）→导出→进度→完成→保存；清理页 5/10 切换与预览、连接发射器授权、勾选、二次确认。
+
+- [ ] **Step 5: 提交**
+
+```bash
+git add android
+git commit -m "feat(m4): wire cleanup screen with preview and emitter auth"
+```
+
+> 计划完成。M2 出口条件（锁定时间戳正则 + 阈值回归）待真实样本到位后回填 `TimestampParserTest` 与阈值断言；其余验收按 §9 表 A–S 在 Chunk 1–5 落地后真机执行。
+
