@@ -86,6 +86,7 @@ fun MatchScreen(onBack: () -> Unit, onContinue: (Long) -> Unit) {
             state.candidates.forEach { c ->
                 CandidateRow(c, c.wav.uri == state.selectedUri) { vm.choose(c.wav.uri) }
             }
+            state.message?.let { Hint(it, Modifier.padding(top = 8.dp), color = M.Accent) }
             Hint("点任意一条可以改选。改选后，对齐页的偏移量和置信度会跟着变。", Modifier.padding(top = 4.dp))
         }
     }

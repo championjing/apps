@@ -15,7 +15,8 @@ data class MatchCandidate(val wav: WavCandidate, val gapMs: Long?, val score: In
 data class MatchUiState(
     val baseMs: Long? = null,
     val candidates: List<MatchCandidate> = emptyList(),
-    val selectedUri: String? = null
+    val selectedUri: String? = null,
+    val message: String? = null
 )
 
 class MatchViewModel(private val c: AppContainer) : ViewModel() {
@@ -38,9 +39,17 @@ class MatchViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun proceed(onCreated: (Long) -> Unit) = viewModelScope.launch {
+        try {
+            proceedInner(onCreated)
+        } catch (t: Throwable) {
+            _state.value = _state.value.copy(message = "创建合成记录失败：${t.message ?: t.javaClass.simpleName}")
+        }
+    }
+
+    private suspend fun proceedInner(onCreated: (Long) -> Unit) {
         val s = c.session
-        val chosen = _state.value.candidates.firstOrNull { it.wav.uri == _state.value.selectedUri }?.wav ?: return@launch
-        val video = s.videoUri ?: return@launch
+        val chosen = _state.value.candidates.firstOrNull { it.wav.uri == _state.value.selectedUri }?.wav ?: return
+        val video = s.videoUri ?: return
         s.chosen = chosen
         val id = c.recordRepository.createDraft(
             s.videoName, video, s.videoDurationMs, 0, System.currentTimeMillis()
