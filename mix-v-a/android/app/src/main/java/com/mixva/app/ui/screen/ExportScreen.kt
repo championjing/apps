@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
+import kotlinx.coroutines.launch
 import com.mixva.app.MixVaApp
 import com.mixva.app.data.db.entity.RecordEntity
 import com.mixva.app.domain.export.ExportCommand
@@ -33,6 +34,7 @@ import kotlin.math.abs
 fun ExportScreen(recordId: Long, onBack: () -> Unit, onStarted: (Long) -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as MixVaApp
+    val scope = rememberCoroutineScope()
     var record by remember { mutableStateOf<RecordEntity?>(null) }
     LaunchedEffect(recordId) { record = app.container.recordRepository.recordById(recordId) }
 
@@ -52,10 +54,14 @@ fun ExportScreen(recordId: Long, onBack: () -> Unit, onStarted: (Long) -> Unit) 
         title = "导出设置", step = 4, onBack = onBack,
         bottom = {
             MixButton("生成新视频") {
+                val output = name.ifBlank { null }
                 WorkManager.getInstance(ctx).enqueueUniqueWork(
                     ExportWorker.uniqueName(recordId), ExistingWorkPolicy.REPLACE,
-                    ExportWorker.request(recordId, name.ifBlank { null })
+                    ExportWorker.request(recordId, output)
                 )
+                if (output != null) {
+                    scope.launch { app.container.recordRepository.setFileName(recordId, output) }
+                }
                 onStarted(recordId)
             }
         }

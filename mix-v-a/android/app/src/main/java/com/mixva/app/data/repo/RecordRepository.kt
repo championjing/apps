@@ -56,6 +56,11 @@ class RecordRepository(
         records.update(r.copy(videoStamp = stamp))
     }
 
+    suspend fun setFileName(id: Long, name: String) {
+        val r = records.byId(id) ?: return
+        records.update(r.copy(fileName = name))
+    }
+
     suspend fun updateOffset(id: Long, offsetMs: Long) {
         val r = records.byId(id) ?: return
         records.update(r.copy(offsetMs = offsetMs))

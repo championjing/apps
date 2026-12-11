@@ -64,7 +64,9 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
     }
 
     val saved = record?.saveState == "saved"
-    val size = record?.localUri?.let { runCatching { File(it).length() }.getOrNull() } ?: 0L
+    val currentSize = record?.localUri?.let { runCatching { File(it).length() }.getOrNull() } ?: 0L
+    var knownSize by remember(recordId) { mutableStateOf(0L) }
+    LaunchedEffect(currentSize) { if (currentSize > 0) knownSize = currentSize }
     val fileName = record?.localUri?.substringAfterLast('/') ?: record?.fileName ?: ""
 
     MixScreen(
@@ -112,7 +114,7 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Hint("H.265 视频 + 内录音轨", Modifier.weight(1f))
-                    Mono(if (size > 0) fmtMb(size) else "—", size = 11.5f, color = M.Muted)
+                    Mono(if (knownSize > 0) fmtMb(knownSize) else "—", size = 11.5f, color = M.Muted)
                 }
                 Spacer(Modifier.height(10.dp))
                 Mono(record?.sourceWav ?: "—", size = 11f, color = M.Muted)
