@@ -5,8 +5,8 @@ import kotlin.math.roundToInt
 class AlignUseCase(
     private val maxLagMs: Int = 90_000,
     private val coarseHz: Int = 1000
-) {
-    fun align(refSamples: ShortArray, micSamples: ShortArray, sampleRate: Int): AlignResult {
+) : AlignPort {
+    override fun align(refSamples: ShortArray, micSamples: ShortArray, sampleRate: Int): AlignResult {
         require(sampleRate > 0 && sampleRate % coarseHz == 0) { "sampleRate must be a multiple of $coarseHz" }
         val factor = sampleRate / coarseHz
         val ref = DoubleArray(refSamples.size) { refSamples[it].toDouble() }
