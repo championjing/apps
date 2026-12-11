@@ -1,0 +1,44 @@
+package com.mixva.app
+
+import android.content.Context
+import androidx.room.Room
+import com.mixva.app.data.db.MixVaDatabase
+import com.mixva.app.data.repo.*
+import com.mixva.app.domain.align.AlignCoordinator
+import com.mixva.app.domain.align.AlignUseCase
+import com.mixva.app.domain.cleanup.CleanupUseCase
+import com.mixva.app.domain.emitter.EmitterRetryUseCase
+import com.mixva.app.domain.export.ExportUseCase
+import com.mixva.app.domain.preview.PreviewUseCase
+import com.mixva.app.domain.usecase.RecoverStaleWorkUseCase
+import com.mixva.app.domain.usecase.SaveToAlbumUseCase
+import com.mixva.app.media.FfmpegMediaEngine
+import com.mixva.app.media.Media3PreviewPlayer
+import com.mixva.app.media.RawPcmExtractor
+import com.mixva.app.storage.*
+import java.io.File
+
+class AppContainer(context: Context) {
+    private val cacheDir = File(context.cacheDir, "mixva").apply { mkdirs() }
+    val db: MixVaDatabase = Room.databaseBuilder(context, MixVaDatabase::class.java, "mixva.db")
+        .addCallback(MixVaDatabase.CHECK_CALLBACK)
+        .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+        .build()
+
+    val recordRepository = RecordRepository(db.recordDao(), db.saveOpDao(), db.pendingDeletionDao())
+    val fileStore: FileStore = FileStoreImpl(context)
+    val media = FfmpegMediaEngine(context)
+    val pcm = RawPcmExtractor(media, cacheDir)
+    val alignCoordinator = AlignCoordinator(pcm, AlignUseCase())
+    val previewUseCase = PreviewUseCase(media, cacheDir)
+    val exportUseCase = ExportUseCase(media, File(cacheDir, "export").apply { mkdirs() }.absolutePath)
+    val albumRepository: AlbumRepository = MediaStoreAlbumRepository(context.contentResolver)
+    val saveToAlbumUseCase = SaveToAlbumUseCase(recordRepository, albumRepository, fileStore, "Movies/MixVA")
+    val emitterRepository = SafEmitterRepository(context)
+    val cleanupStore = CleanupStoreImpl(db)
+    val cleanupUseCase = CleanupUseCase(cleanupStore, emitterRepository, fileStore)
+    val emitterRetry = EmitterRetryUseCase(EmitterPendingStoreImpl(db), emitterRepository)
+    val pathResolver: PathResolver = SafPathResolver(context, cacheDir)
+    val recoverStale = RecoverStaleWorkUseCase(recordRepository, fileStore)
+    val player = Media3PreviewPlayer(context)
+}

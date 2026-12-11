@@ -9,7 +9,7 @@ data class ExportInput(
 )
 
 class ExportUseCase(private val media: MediaPort, private val outputDir: String) {
-    suspend fun export(input: ExportInput, onProgress: (Int) -> Unit): ExportOutcome {
+    suspend fun export(input: ExportInput, onProgress: suspend (Int) -> Unit): ExportOutcome {
         val name = ExportCommand.fileName(input.videoBaseName, input.offsetMs)
         val out = "$outputDir/$name"
         val args = ExportCommand.build(input.videoPath, input.micPath, input.offsetMs, input.durationMs, out)

@@ -36,4 +36,13 @@ class RecordRepository(
     suspend fun enqueueDeletion(recordId: Long?, target: String, uri: String, now: Long) =
         deletions.insert(PendingDeletionEntity(recordId = recordId, target = target, uri = uri, createdAt = now))
     suspend fun clearDeletion(id: Long) = deletions.delete(id)
+
+    fun observeAll(): kotlinx.coroutines.flow.Flow<List<RecordEntity>> = records.observeAll()
+    suspend fun setExportProgress(id: Long, p: Int) = records.setExportProgress(id, p)
+    suspend fun markExported(id: Long, path: String) = records.markExported(id, path)
+    suspend fun incExportAttempts(id: Long) = records.incExportAttempts(id)
+    suspend fun resetExportAttempts(id: Long) {
+        val r = records.byId(id) ?: return
+        records.update(r.copy(exportAttempts = 0))
+    }
 }

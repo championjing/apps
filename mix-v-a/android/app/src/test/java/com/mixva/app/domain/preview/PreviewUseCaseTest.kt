@@ -15,7 +15,7 @@ class PreviewUseCaseTest {
     private class FakeMedia : MediaPort {
         val commands = mutableListOf<List<String>>()
         var ok = true
-        override suspend fun run(args: List<String>, durationMs: Long, onProgress: (Int) -> Unit): MediaResult {
+        override suspend fun run(args: List<String>, durationMs: Long, onProgress: suspend (Int) -> Unit): MediaResult {
             commands += args; return MediaResult(ok)
         }
         override suspend fun probe(path: String): ProbeInfo? = ProbeInfo(10_000, true)

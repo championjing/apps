@@ -12,7 +12,7 @@ class ExportUseCaseTest {
         var result = MediaResult(true)
         var probeInfo: ProbeInfo? = ProbeInfo(10_000, true)
         val commands = mutableListOf<List<String>>()
-        override suspend fun run(args: List<String>, durationMs: Long, onProgress: (Int) -> Unit): MediaResult {
+        override suspend fun run(args: List<String>, durationMs: Long, onProgress: suspend (Int) -> Unit): MediaResult {
             commands += args; onProgress(50); return result
         }
         override suspend fun probe(path: String): ProbeInfo? = probeInfo

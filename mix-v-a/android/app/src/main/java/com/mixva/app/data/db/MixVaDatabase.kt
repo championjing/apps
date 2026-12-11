@@ -16,6 +16,7 @@ abstract class MixVaDatabase : RoomDatabase() {
     abstract fun tagDao(): TagDao
     abstract fun saveOpDao(): SaveOpDao
     abstract fun pendingDeletionDao(): PendingDeletionDao
+    abstract fun cleanupRunDao(): CleanupRunDao
 
     companion object {
         val CHECK_CALLBACK = object : Callback() {
