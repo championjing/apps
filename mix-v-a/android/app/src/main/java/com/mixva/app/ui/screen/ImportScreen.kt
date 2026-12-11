@@ -1,8 +1,14 @@
 package com.mixva.app.ui.screen
 
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -10,11 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.mixva.app.MixVaApp
+import com.mixva.app.domain.match.TimestampParser
 import com.mixva.app.domain.model.WavCandidate
 import com.mixva.app.ui.design.*
 import com.mixva.app.ui.model.displayName
-import com.mixva.app.ui.theme.M
 import kotlinx.coroutines.launch
 
 @Composable
@@ -25,6 +32,25 @@ fun ImportScreen(onBack: () -> Unit, onNext: () -> Unit) {
     var videoUri by remember { mutableStateOf<String?>(null) }
     var videoName by remember { mutableStateOf("") }
     var wavs by remember { mutableStateOf<List<WavCandidate>>(emptyList()) }
+
+    val commit: (List<WavCandidate>) -> Unit = { list ->
+        val v = videoUri
+        if (v != null) {
+            val name = videoName
+            scope.launch {
+                val duration = probeDuration(ctx, Uri.parse(v))
+                app.container.session.let { s ->
+                    s.videoUri = v
+                    s.videoName = name
+                    s.videoDurationMs = duration
+                    s.videoStampMs = app.container.timestampParser.parse(name)
+                    s.wavs = list
+                    s.chosen = null
+                }
+                onNext()
+            }
+        }
+    }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -43,24 +69,21 @@ fun ImportScreen(onBack: () -> Unit, onNext: () -> Unit) {
         }
         wavs = (wavs + picked).distinctBy { it.uri }
     }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val granted = result.values.all { it }
+        val scanned = if (granted) scanDeviceWavs(ctx, app.container.timestampParser) else emptyList()
+        if (scanned.isNotEmpty()) wavs = scanned
+        commit(scanned)
+    }
 
     MixScreen(
         title = "选择视频", step = 1, onBack = onBack,
         bottom = {
-            MixButton("扫描并匹配内录音轨", enabled = videoUri != null && wavs.isNotEmpty()) {
-                val v = videoUri ?: return@MixButton
-                val name = videoName
-                scope.launch {
-                    val duration = probeDuration(ctx, Uri.parse(v))
-                    app.container.session.let { s ->
-                        s.videoUri = v
-                        s.videoName = name
-                        s.videoDurationMs = duration
-                        s.videoStampMs = app.container.timestampParser.parse(name)
-                        s.wavs = wavs
-                        s.chosen = null
-                    }
-                    onNext()
+            MixButton("扫描并匹配内录音轨", enabled = videoUri != null) {
+                when {
+                    wavs.isNotEmpty() -> commit(wavs)
+                    hasAudioPermission(ctx) -> commit(scanDeviceWavs(ctx, app.container.timestampParser))
+                    else -> permissionLauncher.launch(requiredAudioPermissions())
                 }
             }
         }
@@ -77,20 +100,51 @@ fun ImportScreen(onBack: () -> Unit, onNext: () -> Unit) {
             onClick = { videoPicker.launch(arrayOf("video/*")) }
         )
         AssetCard(
-            kicker = "内录 WAV",
-            value = if (wavs.isEmpty()) "选择发射端内录文件" else "已选 ${wavs.size} 条内录",
-            sub = if (wavs.isEmpty()) "可多选，按时间戳自动匹配" else wavs.joinToString("、") { it.fileName },
-            ready = wavs.isNotEmpty(), emptyBadge = "待选择", readyBadge = "已选择",
+            kicker = "内录 WAV · 可选",
+            value = if (wavs.isEmpty()) "不选则自动扫描本机" else "已选 ${wavs.size} 条内录",
+            sub = if (wavs.isEmpty()) "也可以手动多选，按时间戳匹配" else wavs.joinToString("、") { it.fileName },
+            ready = wavs.isNotEmpty(), emptyBadge = "自动扫描", readyBadge = "已选择",
             onClick = { wavPicker.launch(arrayOf("audio/*")) }
         )
 
         MixCard(padding = 14.dp) {
-            Hint("VID_20261210_093045.mp4 这类名字里带拍摄时刻，匹配会把它当基准时间。内录 WAV 按文件名时间戳与视频自动配对。")
+            Hint("VID_20261210_093045.mp4 这类名字里带拍摄时刻，匹配会把它当基准时间。未手动选择内录时，会扫描本机 WAV 并按文件名时间戳配对。")
         }
     }
 }
 
-private fun probeDuration(ctx: android.content.Context, uri: Uri): Long {
+private fun requiredAudioPermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
+    else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+private fun hasAudioPermission(ctx: Context): Boolean =
+    requiredAudioPermissions().all {
+        ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+private fun scanDeviceWavs(ctx: Context, parser: TimestampParser): List<WavCandidate> {
+    val out = ArrayList<WavCandidate>()
+    val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME)
+    runCatching {
+        ctx.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, null, null,
+            "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+        )?.use { c ->
+            val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+            while (c.moveToNext() && out.size < 500) {
+                val name = c.getString(nameCol) ?: continue
+                if (!name.endsWith(".wav", true)) continue
+                val ts = parser.parse(name) ?: continue
+                val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(idCol))
+                out += WavCandidate(name, uri.toString(), ts)
+            }
+        }
+    }
+    return out
+}
+
+private fun probeDuration(ctx: Context, uri: Uri): Long {
     val r = MediaMetadataRetriever()
     return try {
         r.setDataSource(ctx, uri)

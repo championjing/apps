@@ -77,7 +77,7 @@ fun MatchScreen(onBack: () -> Unit, onContinue: (Long) -> Unit) {
             )
         } else {
             if (state.candidates.isEmpty()) {
-                MixCard(padding = 14.dp) { Hint("没有可用的内录文件，请返回上一步重新选择。") }
+                MixCard(padding = 14.dp) { Hint("没有匹配到 WAV：可以返回上一步手动选择内录，或在视频页直接点扫描自动查找。") }
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
                 SectionLabel("找到 ${state.candidates.size} 条候选", Modifier.weight(1f))
