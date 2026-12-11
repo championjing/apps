@@ -2,48 +2,62 @@ package com.mixva.app.media
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.FFprobeKit
+import com.arthenica.ffmpegkit.ReturnCode
 import com.mixva.app.domain.export.RetryClassifier
 import com.mixva.app.domain.media.MediaPort
 import com.mixva.app.domain.media.MediaResult
 import com.mixva.app.domain.media.ProbeInfo
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import kotlin.coroutines.resume
 
-/**
- * FFmpegKit 以本地 AAR 形式提供；此处反射调用以避免 AAR 缺失时整包无法编译。
- * 放入 app/libs 的三个 ffmpeg-kit AAR 后即可正常执行。
- */
 class FfmpegMediaEngine(@Suppress("unused") private val context: Context) : MediaPort {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override suspend fun run(args: List<String>, durationMs: Long, onProgress: suspend (Int) -> Unit): MediaResult =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val kit = Class.forName("com.arthenica.ffmpegkit.FFmpegKit")
-                val execute = kit.getMethod("executeWithArguments", Array<String>::class.java)
-                val session = execute.invoke(null, args.toTypedArray())
-                val returnCode = session.javaClass.getMethod("getReturnCode").invoke(session) as Long
-                val codes = Class.forName("com.arthenica.ffmpegkit.ReturnCode")
-                val success = codes.getMethod("isSuccess", Long::class.javaPrimitiveType).invoke(null, returnCode) as Boolean
-                if (success) {
-                    onProgress(100)
-                    MediaResult(true)
+        suspendCancellableCoroutine { cont ->
+            val session = FFmpegKit.executeWithArgumentsAsync(args.toTypedArray(), { s ->
+                val code = s.returnCode
+                if (ReturnCode.isSuccess(code)) {
+                    scope.launch { onProgress(100) }
+                    if (cont.isActive) cont.resume(MediaResult(true))
                 } else {
-                    val msg = session.javaClass.getMethod("getFailStackTrace").invoke(session) as? String
-                        ?: session.javaClass.getMethod("getOutput").invoke(session) as? String
-                        ?: "ffmpeg failed"
-                    MediaResult(false, msg, RetryClassifier.isRetryable(msg))
+                    val msg = s.failStackTrace ?: s.output ?: "ffmpeg failed"
+                    if (cont.isActive) cont.resume(MediaResult(false, msg, RetryClassifier.isRetryable(msg)))
                 }
-            }.getOrElse { e ->
-                MediaResult(false, "FFmpegKit unavailable: ${e.message}", false)
-            }
+            }, { _ -> }, { stat ->
+                val pct = if (durationMs > 0) (stat.time * 100.0 / durationMs).coerceIn(0.0, 99.0).toInt() else 0
+                if (cont.isActive) scope.launch { onProgress(pct) }
+            })
+            cont.invokeOnCancellation { FFmpegKit.cancel(session.sessionId) }
         }
 
-    override suspend fun probe(path: String): ProbeInfo? = withContext(Dispatchers.IO) {
+    override suspend fun probe(path: String): ProbeInfo? = suspendCancellableCoroutine { cont ->
+        if (!File(path).exists() && !path.startsWith("content:")) {
+            if (cont.isActive) cont.resume(null)
+            return@suspendCancellableCoroutine
+        }
+        FFprobeKit.getMediaInformationAsync(path) { session ->
+            val info = session.mediaInformation
+            val duration = info?.duration?.toDoubleOrNull()?.let { (it * 1000).toLong() } ?: 0L
+            val hasAudio = info?.streams?.any { it.type == "audio" } == true
+            val result = if (info == null) fallbackProbe(path) else ProbeInfo(duration, hasAudio && duration > 0)
+            if (cont.isActive) cont.resume(result)
+        }
+    }
+
+    private fun fallbackProbe(path: String): ProbeInfo? {
         val retriever = MediaMetadataRetriever()
-        try {
+        return try {
             retriever.setDataSource(path)
             val ms = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-            ProbeInfo(ms, hasAudio)
+            if (ms > 0) ProbeInfo(ms, hasAudio) else null
         } catch (e: Exception) {
             null
         } finally {
