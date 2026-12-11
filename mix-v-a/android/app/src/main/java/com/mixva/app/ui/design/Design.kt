@@ -264,7 +264,8 @@ fun ProgressTrack(pct: Int, height: Dp = 4.dp) {
 @Composable
 fun AssetCard(
     kicker: String, value: String, sub: String, ready: Boolean,
-    emptyBadge: String, readyBadge: String, onClick: () -> Unit
+    emptyBadge: String, readyBadge: String,
+    icon: MixIconKind = MixIconKind.Video, onClick: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(M.Radius))
@@ -278,7 +279,7 @@ fun AssetCard(
                 .background(if (ready) M.Surface else M.Surface2)
                 .border(1.dp, if (ready) M.Accent else M.Line, RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
-        ) { MixIcon(MixIconKind.Video, 22.dp, if (ready) M.Accent else M.Muted) }
+        ) { MixIcon(icon, 22.dp, if (ready) M.Accent else M.Muted) }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(kicker, color = M.Muted, fontSize = 11.5.sp)

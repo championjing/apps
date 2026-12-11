@@ -104,6 +104,7 @@ fun ImportScreen(onBack: () -> Unit, onNext: () -> Unit) {
             value = if (wavs.isEmpty()) "不选则自动扫描本机" else "已选 ${wavs.size} 条内录",
             sub = if (wavs.isEmpty()) "也可以手动多选，按时间戳匹配" else wavs.joinToString("、") { it.fileName },
             ready = wavs.isNotEmpty(), emptyBadge = "自动扫描", readyBadge = "已选择",
+            icon = MixIconKind.Wave,
             onClick = { wavPicker.launch(arrayOf("audio/*")) }
         )
 

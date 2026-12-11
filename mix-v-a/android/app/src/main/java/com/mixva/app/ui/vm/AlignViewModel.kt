@@ -8,6 +8,9 @@ import com.mixva.app.domain.preview.PreviewClips
 import com.mixva.app.domain.preview.PreviewController
 import com.mixva.app.ui.screen.AlignUiState
 import com.mixva.app.ui.screen.PreviewTrack
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -78,6 +81,7 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
     fun onTogglePreview() {
         if (_state.value.playing) {
             c.player.pause()
+            ticker?.cancel()
             _state.value = _state.value.copy(playing = false)
         } else {
             playCurrent()
@@ -106,7 +110,26 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
             PreviewTrack.MIX -> clips?.mixed
         } ?: return
         c.player.play(path)
-        _state.value = _state.value.copy(playing = true)
+        _state.value = _state.value.copy(playing = true, posMs = 0)
+        startTicker()
+    }
+
+    private var ticker: Job? = null
+
+    private fun startTicker() {
+        ticker?.cancel()
+        ticker = viewModelScope.launch {
+            while (isActive) {
+                val pos = c.player.positionMs
+                val dur = c.player.durationMs
+                _state.value = _state.value.copy(posMs = pos, previewDurationMs = dur)
+                if (dur > 0 && pos >= dur) {
+                    _state.value = _state.value.copy(playing = false)
+                    break
+                }
+                delay(200)
+            }
+        }
     }
 
     private fun waveOf(samples: ShortArray?): List<Float> {
@@ -121,6 +144,7 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     override fun onCleared() {
+        ticker?.cancel()
         preview.cancel()
         c.previewUseCase.clear()
         c.player.pause()

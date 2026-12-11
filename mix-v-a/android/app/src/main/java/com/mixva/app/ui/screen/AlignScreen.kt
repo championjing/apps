@@ -39,6 +39,8 @@ data class AlignUiState(
     val micName: String = "",
     val durationMs: Long = 0,
     val playing: Boolean = false,
+    val posMs: Long = 0,
+    val previewDurationMs: Long = 0,
     val message: String? = null
 )
 
@@ -179,10 +181,16 @@ private fun ListenCard(state: AlignUiState, onToggle: () -> Unit, onTrack: (Prev
         Column(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("试听对齐片段", Modifier.weight(1f), color = M.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Mono(if (state.playing) "播放中" else "00:20", size = 10.5f, color = M.Muted)
+                Mono(
+                    fmtDuration(state.posMs) + " / " + fmtDuration(state.previewDurationMs),
+                    size = 10.5f, color = M.Muted
+                )
             }
             Spacer(Modifier.height(7.dp))
-            ProgressTrack(if (state.playing) 35 else 0, height = 3.dp)
+            ProgressTrack(
+                if (state.previewDurationMs > 0) (state.posMs * 100 / state.previewDurationMs).toInt() else 0,
+                height = 3.dp
+            )
             Spacer(Modifier.height(9.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TrackChip("原声", state.track == PreviewTrack.ORIGINAL) { onTrack(PreviewTrack.ORIGINAL) }
