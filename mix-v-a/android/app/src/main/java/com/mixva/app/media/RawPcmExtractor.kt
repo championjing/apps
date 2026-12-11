@@ -14,7 +14,8 @@ class RawPcmExtractor(private val media: MediaPort, private val cacheDir: File) 
             "-t", String.format(Locale.US, "%.3f", (endMs - startMs) / 1000.0),
             "-ac", "1", "-ar", "16000", "-f", "s16le", out.absolutePath)
         return try {
-            if (!media.run(args, endMs - startMs).ok) return null
+            val result = runCatching { media.run(args, endMs - startMs) }.getOrNull() ?: return null
+            if (!result.ok) return null
             val bytes = out.readBytes()
             ShortArray(bytes.size / 2) { i ->
                 ((bytes[i * 2].toInt() and 0xFF) or (bytes[i * 2 + 1].toInt() shl 8)).toShort()

@@ -22,14 +22,20 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
     private var clips: PreviewClips? = null
 
     fun load(recordId: Long) = viewModelScope.launch {
+        try { loadInner(recordId) } catch (t: Throwable) {
+            _state.value = _state.value.copy(loading = false, message = "音频处理失败：${t.message ?: t.javaClass.simpleName}")
+        }
+    }
+
+    private suspend fun loadInner(recordId: Long) {
         _state.value = _state.value.copy(loading = true, message = null)
         val record = c.recordRepository.recordById(recordId)
-        if (record == null) { _state.value = _state.value.copy(loading = false, message = "记录不存在"); return@launch }
+        if (record == null) { _state.value = _state.value.copy(loading = false, message = "记录不存在"); return }
         val v = c.pathResolver.videoPath(record.videoUri)
         val m = c.pathResolver.cacheMicPath(record.sourceUri)
         videoPath = v; micPath = m
-        if (v == null) { _state.value = _state.value.copy(loading = false, message = "无法读取视频"); return@launch }
-        if (m == null) { _state.value = _state.value.copy(loading = false, message = "请重新选择内录 WAV"); return@launch }
+        if (v == null) { _state.value = _state.value.copy(loading = false, message = "无法读取视频"); return }
+        if (m == null) { _state.value = _state.value.copy(loading = false, message = "请重新选择内录 WAV"); return }
         val duration = c.media.probe(v)?.durationMs ?: record.durationMs
         val refWave = waveOf(c.pcm.extract(v, 0, 20_000))
         val micWave = waveOf(c.pcm.extract(m, 0, 20_000))

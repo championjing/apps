@@ -20,6 +20,7 @@ import kotlin.coroutines.resume
 class FfmpegMediaEngine(@Suppress("unused") private val context: Context) : MediaPort {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override suspend fun run(args: List<String>, durationMs: Long, onProgress: suspend (Int) -> Unit): MediaResult =
+        try {
         suspendCancellableCoroutine { cont ->
             val session = FFmpegKit.executeWithArgumentsAsync(args.toTypedArray(), { s ->
                 val code = s.returnCode
@@ -34,10 +35,13 @@ class FfmpegMediaEngine(@Suppress("unused") private val context: Context) : Medi
                 val pct = if (durationMs > 0) (stat.time * 100.0 / durationMs).coerceIn(0.0, 99.0).toInt() else 0
                 if (cont.isActive) scope.launch { onProgress(pct) }
             })
-            cont.invokeOnCancellation { FFmpegKit.cancel(session.sessionId) }
+            cont.invokeOnCancellation { runCatching { FFmpegKit.cancel(session.sessionId) } }
+        }
+        } catch (t: Throwable) {
+            MediaResult(false, "FFmpegKit 不可用：${t.message ?: t.javaClass.simpleName}", retryable = false)
         }
 
-    override suspend fun probe(path: String): ProbeInfo? = suspendCancellableCoroutine { cont ->
+    override suspend fun probe(path: String): ProbeInfo? = try { suspendCancellableCoroutine { cont ->
         if (!File(path).exists() && !path.startsWith("content:")) {
             if (cont.isActive) cont.resume(null)
             return@suspendCancellableCoroutine
@@ -49,6 +53,8 @@ class FfmpegMediaEngine(@Suppress("unused") private val context: Context) : Medi
             val result = if (info == null) fallbackProbe(path) else ProbeInfo(duration, hasAudio && duration > 0)
             if (cont.isActive) cont.resume(result)
         }
+    } } catch (t: Throwable) {
+        fallbackProbe(path)
     }
 
     private fun fallbackProbe(path: String): ProbeInfo? {
