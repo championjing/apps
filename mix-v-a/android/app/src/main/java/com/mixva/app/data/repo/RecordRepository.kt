@@ -45,4 +45,14 @@ class RecordRepository(
         val r = records.byId(id) ?: return
         records.update(r.copy(exportAttempts = 0))
     }
+
+    suspend fun setSource(recordId: Long, wavName: String?, wavUri: String?) {
+        val r = records.byId(recordId) ?: return
+        records.update(r.copy(sourceWav = wavName, sourceUri = wavUri))
+    }
+
+    suspend fun updateOffset(id: Long, offsetMs: Long) {
+        val r = records.byId(id) ?: return
+        records.update(r.copy(offsetMs = offsetMs))
+    }
 }

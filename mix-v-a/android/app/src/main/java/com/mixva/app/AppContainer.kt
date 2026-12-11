@@ -26,6 +26,7 @@ class AppContainer(context: Context) {
         .build()
 
     val recordRepository = RecordRepository(db.recordDao(), db.saveOpDao(), db.pendingDeletionDao())
+    val tagRepository = TagRepository(db.tagDao())
     val fileStore: FileStore = FileStoreImpl(context)
     val media = FfmpegMediaEngine(context)
     val pcm = RawPcmExtractor(media, cacheDir)

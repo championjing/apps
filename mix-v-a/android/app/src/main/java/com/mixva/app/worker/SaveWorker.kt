@@ -19,5 +19,8 @@ class SaveWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     companion object {
         fun uniqueName(fileName: String) = "save/$fileName"
+        fun request(id: Long) = OneTimeWorkRequestBuilder<SaveWorker>()
+            .setInputData(workDataOf(ExportWorker.KEY_RECORD_ID to id))
+            .build()
     }
 }
