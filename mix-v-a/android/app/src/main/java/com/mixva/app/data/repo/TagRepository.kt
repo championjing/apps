@@ -13,4 +13,6 @@ class TagRepository(private val tags: TagDao) {
     suspend fun link(recordId: Long, tagId: Long) = tags.link(RecordTagEntity(recordId, tagId))
     suspend fun unlink(recordId: Long, tagId: Long) = tags.unlink(recordId, tagId)
     suspend fun deleteOrphans() = tags.deleteOrphans()
+    fun observeAll(): kotlinx.coroutines.flow.Flow<List<String>> = tags.observeAll()
+    fun observeLinks(): kotlinx.coroutines.flow.Flow<List<TagDao.RecordTagLink>> = tags.observeLinks()
 }

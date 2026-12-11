@@ -5,7 +5,7 @@ import java.time.ZoneId
 
 class TimestampParser {
     private val re = Regex(
-        """^(?:VID[_-]?)?(\d{4})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})(\d{2})?(?:[_-].*)?$"""
+        """^(?:[A-Za-z]{2,6}[_-])?(\d{4})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})(\d{2})?(?:[_-].*)?$"""
     )
 
     fun parse(fileName: String): Long? {

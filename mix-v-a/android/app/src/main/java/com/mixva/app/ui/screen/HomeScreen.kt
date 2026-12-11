@@ -1,102 +1,207 @@
 package com.mixva.app.ui.screen
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.OpenableColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import com.mixva.app.MixVaApp
-import com.mixva.app.data.db.entity.RecordEntity
+import com.mixva.app.ui.design.*
+import com.mixva.app.ui.theme.M
+import com.mixva.app.ui.vm.HomeRecord
 import com.mixva.app.ui.vm.HomeViewModel
 import com.mixva.app.worker.ExportWorker
 
-private fun displayName(ctx: android.content.Context, uri: Uri): String =
-    ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0) else null
-    } ?: (uri.lastPathSegment ?: "video.mp4")
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onCleanup: () -> Unit, onStartAlign: (Long) -> Unit) {
+fun HomeScreen(onCleanup: () -> Unit, onImport: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as MixVaApp
-    val model = viewModel { HomeViewModel(app.container.recordRepository) }
-    val records by model.records.collectAsState(initial = emptyList())
-    var videoUri by remember { mutableStateOf<String?>(null) }
-    var videoName by remember { mutableStateOf("") }
-    var micUri by remember { mutableStateOf<String?>(null) }
-    var micName by remember { mutableStateOf("") }
+    val vm = viewModel { HomeViewModel(app.container.recordRepository, app.container.tagRepository) }
+    val records by vm.records.collectAsState()
+    val allTags by vm.allTags.collectAsState()
+    var openId by remember { mutableStateOf<Long?>(null) }
 
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        videoUri = uri.toString(); videoName = displayName(ctx, uri)
-    }
-    val micPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        micUri = uri.toString(); micName = displayName(ctx, uri)
-    }
-
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("MixVA") }, actions = { TextButton(onClick = onCleanup) { Text("清理") } })
-    }) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Card {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("1 选视频 · 2 选内录 · 3 对齐", style = MaterialTheme.typography.titleSmall)
-                    OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }) {
-                        Text(if (videoUri == null) "选择视频" else "视频：$videoName")
-                    }
-                    OutlinedButton(onClick = { micPicker.launch(arrayOf("audio/*")) }) {
-                        Text(if (micUri == null) "选择内录 WAV" else "内录：$micName")
-                    }
-                    Button(
-                        enabled = videoUri != null && micUri != null,
-                        onClick = {
-                            model.startAlign(videoName, videoUri!!, micUri, 0L) { id -> onStartAlign(id) }
-                        }
-                    ) { Text("开始对齐") }
-                }
+    MixScreen(
+        title = "内录音轨合成",
+        actions = {
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onCleanup() }.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text("清理", color = M.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text("记录", style = MaterialTheme.typography.titleSmall)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(records, key = { it.id }) { r ->
-                    RecordRow(r, onRetry = {
-                        model.retry(r.id) { id ->
-                            WorkManager.getInstance(ctx).enqueueUniqueWork(
-                                ExportWorker.uniqueName(id),
-                                ExistingWorkPolicy.KEEP,
-                                ExportWorker.request(id)
-                            )
-                        }
-                    })
+        },
+        bottom = { MixButton("开始合成", onClick = onImport) }
+    ) {
+        HeroMark()
+        Eyebrow("DJI MIC MINI 2S · 内录")
+        PageTitle("把内录音轨\n换进视频里")
+        Lede("发射端内录的声音更干净。对齐两条音轨的时间差之后，用内录替换手机视频的原声，画面编码保持原样。")
+
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
+            SectionLabel("合成记录", Modifier.weight(1f))
+            Mono("${records.size} 条", size = 10.5f, color = M.Muted)
+        }
+
+        records.forEach { r ->
+            RecordItem(
+                record = r,
+                open = openId == r.entity.id,
+                allTags = allTags,
+                onToggleOpen = { openId = if (openId == r.entity.id) null else r.entity.id },
+                onToggleTag = { name, linked -> vm.toggleTag(r.entity.id, name, linked) },
+                onAddTag = { name -> vm.addTag(r.entity.id, name) },
+                onRetry = {
+                    vm.retry(r.entity.id) { id ->
+                        WorkManager.getInstance(ctx).enqueueUniqueWork(
+                            ExportWorker.uniqueName(id), ExistingWorkPolicy.KEEP, ExportWorker.request(id)
+                        )
+                    }
                 }
+            )
+        }
+
+        Box(
+            Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(M.Radius))
+                .border(1.dp, M.Line, RoundedCornerShape(M.Radius)).padding(12.dp)
+        ) {
+            Hint("文件名带录制时间戳，选一条视频就能自动找到对应那段。合成结果记在本地，保存到相册后本机不留副本。")
+        }
+    }
+}
+
+@Composable
+private fun HeroMark() {
+    Box(
+        Modifier.padding(bottom = 20.dp).size(52.dp).clip(RoundedCornerShape(15.dp))
+            .background(M.AccentSoft),
+        contentAlignment = Alignment.Center
+    ) { MixIcon(MixIconKind.Wave, 26.dp, M.Accent) }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun RecordItem(
+    record: HomeRecord,
+    open: Boolean,
+    allTags: List<String>,
+    onToggleOpen: () -> Unit,
+    onToggleTag: (String, Boolean) -> Unit,
+    onAddTag: (String) -> Unit,
+    onRetry: () -> Unit
+) {
+    val e = record.entity
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(M.Radius))
+            .background(M.Surface).border(1.dp, M.Line, RoundedCornerShape(M.Radius))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable { onToggleOpen() }.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)).background(M.Surface2)
+                    .border(1.dp, M.Line, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) { MixIcon(MixIconKind.Video, 18.dp, M.Muted) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    e.fileName, color = M.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "${fmtDuration(e.durationMs)} · 偏移 ${fmtOffsetShort(e.offsetMs)} · ${fmtDate(e.createdAt)}",
+                    color = M.Muted, fontSize = 11.5.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            MixIcon(MixIconKind.Chevron, 14.dp, M.Muted)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (record.tags.isEmpty()) {
+                Text("还没有标签", color = M.Muted, fontSize = 11.sp)
+            } else {
+                record.tags.forEach { TagChip(it, true) {} }
+            }
+            Spacer(Modifier.weight(1f))
+            val saved = e.saveState == "saved"
+            Text(
+                if (saved) "已保存到相册" else "待保存",
+                color = if (saved) M.Accent else M.Muted, fontSize = 10.5.sp
+            )
+        }
+        if (e.exportState == "failed") {
+            Box(
+                Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 10.dp)
+            ) { Text("导出失败 · 点此重试", color = M.Accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
+        }
+        if (open) {
+            Column(Modifier.fillMaxWidth().background(M.Surface2).padding(14.dp)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(M.Line))
+                Spacer(Modifier.height(13.dp))
+                FieldLabel("编辑标签")
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (allTags.isEmpty()) Text("还没有标签，先建一个", color = M.Muted, fontSize = 11.sp)
+                    allTags.forEach { t -> TagChip(t, t in record.tags) { onToggleTag(t, t in record.tags) } }
+                }
+                TagAddRow(onAddTag)
             }
         }
     }
 }
 
 @Composable
-private fun RecordRow(r: RecordEntity, onRetry: () -> Unit) {
-    Card {
-        Column(Modifier.padding(12.dp)) {
-            Text(r.fileName, style = MaterialTheme.typography.titleSmall)
-            Text("导出 ${r.exportState} ${r.exportProgress}% · 保存 ${r.saveState}")
-            if (r.exportState == "failed") TextButton(onClick = onRetry) { Text("重试") }
-            if (r.emitterDeletedAt != null) Text("源 WAV 已从发射器删除", style = MaterialTheme.typography.bodyMedium)
-            if (r.localUri == null && r.saveState != "saved") Text("原文件已清理，可重新对齐导出")
+private fun TagAddRow(onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(M.Surface)
+                .border(1.dp, M.Line, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            BasicTextField(
+                value = text, onValueChange = { text = it }, singleLine = true,
+                textStyle = TextStyle(color = M.Ink, fontSize = 13.sp),
+                decorationBox = { inner ->
+                    Box {
+                        if (text.isEmpty()) Text("新标签名称", color = M.Muted, fontSize = 13.sp)
+                        inner()
+                    }
+                }
+            )
         }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).background(M.Accent)
+                .clickable {
+                    if (text.isNotBlank()) { onAdd(text); text = "" }
+                }.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) { Text("添加", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
     }
 }

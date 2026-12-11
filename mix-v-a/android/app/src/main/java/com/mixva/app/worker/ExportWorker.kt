@@ -19,7 +19,8 @@ class ExportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val input = ExportInput(
             recordId = id, videoPath = video, micPath = mic,
             offsetMs = record.offsetMs.toInt(), durationMs = record.durationMs,
-            videoBaseName = record.fileName.removeSuffix(".mp4").substringBeforeLast("_mic_")
+            videoBaseName = record.fileName.removeSuffix(".mp4").substringBeforeLast("_mic_"),
+            outputName = inputData.getString(KEY_NAME)
         )
         val outcome = c.exportUseCase.export(input) { p ->
             c.recordRepository.setExportProgress(id, p)
@@ -46,10 +47,15 @@ class ExportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     companion object {
         const val KEY_RECORD_ID = "record_id"
         const val KEY_PROGRESS = "progress"
+        const val KEY_NAME = "output_name"
         fun uniqueName(recordId: Long) = "records/$recordId/export"
-        fun request(id: Long) = OneTimeWorkRequestBuilder<ExportWorker>()
-            .setInputData(workDataOf(KEY_RECORD_ID to id))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
+        fun request(id: Long, outputName: String? = null): OneTimeWorkRequest {
+            val data = if (outputName != null) workDataOf(KEY_RECORD_ID to id, KEY_NAME to outputName)
+            else workDataOf(KEY_RECORD_ID to id)
+            return OneTimeWorkRequestBuilder<ExportWorker>()
+                .setInputData(data)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+        }
     }
 }

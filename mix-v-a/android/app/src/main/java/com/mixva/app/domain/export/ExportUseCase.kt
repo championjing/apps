@@ -5,12 +5,13 @@ import kotlin.math.abs
 
 data class ExportInput(
     val recordId: Long, val videoPath: String, val micPath: String,
-    val offsetMs: Int, val durationMs: Long, val videoBaseName: String
+    val offsetMs: Int, val durationMs: Long, val videoBaseName: String,
+    val outputName: String? = null
 )
 
 class ExportUseCase(private val media: MediaPort, private val outputDir: String) {
     suspend fun export(input: ExportInput, onProgress: suspend (Int) -> Unit): ExportOutcome {
-        val name = ExportCommand.fileName(input.videoBaseName, input.offsetMs)
+        val name = input.outputName ?: ExportCommand.fileName(input.videoBaseName, input.offsetMs)
         val out = "$outputDir/$name"
         val args = ExportCommand.build(input.videoPath, input.micPath, input.offsetMs, input.durationMs, out)
         val r = media.run(args, input.durationMs, onProgress)

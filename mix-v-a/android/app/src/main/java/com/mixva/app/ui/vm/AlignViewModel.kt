@@ -36,11 +36,13 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
         when (val out = c.alignCoordinator.align(v, m, duration)) {
             is AlignOutcome.Ok -> _state.value = _state.value.copy(
                 offsetMs = out.offsetMs, confidence = out.confidence, needsRefine = false,
-                refWave = refWave, micWave = micWave, loading = false
+                refWave = refWave, micWave = micWave, loading = false,
+                videoName = record.fileName, micName = record.sourceWav ?: "", durationMs = duration
             )
             is AlignOutcome.NeedsRefine -> _state.value = _state.value.copy(
                 offsetMs = out.offsetMs, confidence = out.confidence, needsRefine = true,
-                refWave = refWave, micWave = micWave, loading = false
+                refWave = refWave, micWave = micWave, loading = false,
+                videoName = record.fileName, micName = record.sourceWav ?: "", durationMs = duration
             )
             AlignOutcome.NoVideoAudio -> _state.value = _state.value.copy(
                 offsetMs = 0, confidence = 0.0, needsRefine = true,
@@ -67,6 +69,15 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
         playCurrent()
     }
 
+    fun onTogglePreview() {
+        if (_state.value.playing) {
+            c.player.pause()
+            _state.value = _state.value.copy(playing = false)
+        } else {
+            playCurrent()
+        }
+    }
+
     fun onAdopt() { _state.value = _state.value.copy(needsRefine = false) }
 
     fun onExport(recordId: Long, saveOffset: (Int) -> Unit) {
@@ -89,6 +100,7 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
             PreviewTrack.MIX -> clips?.mixed
         } ?: return
         c.player.play(path)
+        _state.value = _state.value.copy(playing = true)
     }
 
     private fun waveOf(samples: ShortArray?): List<Float> {

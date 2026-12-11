@@ -1,24 +1,38 @@
 package com.mixva.app.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val Paper = lightColorScheme(
-    primary = Color(0xFF1F1F1F), onPrimary = Color.White,
-    background = Color(0xFFF7F5F0), onBackground = Color(0xFF1F1F1F),
-    surface = Color.White, onSurface = Color(0xFF1F1F1F),
-    surfaceVariant = Color(0xFFEDEAE3), outline = Color(0xFFD6D1C7)
-)
-private val Shape = Shapes(
-    small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)
-)
+/** 设计稿 A 方案：纸白 · 克制 */
+object M {
+    val Stage = Color(0xFFE7E8E5)
+    val Bg = Color(0xFFF4F3F0)
+    val Surface = Color(0xFFFFFFFF)
+    val Surface2 = Color(0xFFFAF9F6)
+    val Ink = Color(0xFF1B1E1D)
+    val Muted = Color(0xFF6C7370)
+    val Line = Color(0xFFE2E1DC)
+    val Accent = Color(0xFF1E6B58)
+    val AccentSoft = Color(0xFFE3EFE9)
+    val AccentInk = Color(0xFFFFFFFF)
+    val WaveRef = Color(0xFFB6BCB8)
+    val WaveInt = Color(0xFF1E6B58)
 
-@Composable
-fun MixVaTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = Paper, typography = Typography(), shapes = Shape, content = content)
+    val Radius = 14.dp
+    val RadiusSmall = 10.dp
+    val RadiusMini = 9.dp
+    val ScreenPad = 20.dp
+}
+
+@androidx.compose.runtime.Composable
+fun MixVaTheme(content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.material3.MaterialTheme(
+        colorScheme = androidx.compose.material3.lightColorScheme(
+            primary = M.Accent, onPrimary = M.AccentInk,
+            background = M.Bg, onBackground = M.Ink,
+            surface = M.Surface, onSurface = M.Ink,
+            outline = M.Line
+        ),
+        content = content
+    )
+}

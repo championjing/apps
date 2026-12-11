@@ -15,7 +15,16 @@ fun AppNav() {
         composable(Routes.HOME) {
             HomeScreen(
                 onCleanup = { nav.navigate(Routes.CLEANUP) },
-                onStartAlign = { id -> nav.navigate(Routes.align(id)) }
+                onImport = { nav.navigate(Routes.IMPORT) }
+            )
+        }
+        composable(Routes.IMPORT) {
+            ImportScreen(onBack = { nav.popBackStack() }, onNext = { nav.navigate(Routes.MATCH) })
+        }
+        composable(Routes.MATCH) {
+            MatchScreen(
+                onBack = { nav.popBackStack() },
+                onContinue = { id -> nav.navigate(Routes.align(id)) }
             )
         }
         composable(Routes.CLEANUP) { CleanupScreen(onBack = { nav.popBackStack() }) }
@@ -28,11 +37,21 @@ fun AppNav() {
                 onStarted = { id -> nav.navigate(Routes.progress(id)) })
         }
         composable(Routes.PROGRESS, arguments = listOf(navArgument("recordId") { type = NavType.LongType })) { e ->
-            ProgressScreen(e.arguments!!.getLong("recordId"), onDone = { id -> nav.navigate(Routes.done(id)) },
-                onBack = { nav.popBackStack() })
+            ProgressScreen(
+                e.arguments!!.getLong("recordId"),
+                onDone = { id -> nav.navigate(Routes.done(id)) { popUpTo(Routes.PROGRESS) { inclusive = true } } },
+                onRetry = { nav.popBackStack() }
+            )
         }
         composable(Routes.DONE, arguments = listOf(navArgument("recordId") { type = NavType.LongType })) { e ->
-            DoneScreen(e.arguments!!.getLong("recordId"), onHome = { nav.popBackStack(Routes.HOME, false) })
+            DoneScreen(
+                e.arguments!!.getLong("recordId"),
+                onHome = { nav.popBackStack(Routes.HOME, false) },
+                onAgain = {
+                    nav.popBackStack(Routes.HOME, false)
+                    nav.navigate(Routes.IMPORT)
+                }
+            )
         }
     }
 }

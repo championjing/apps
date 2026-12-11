@@ -12,6 +12,10 @@ class TimestampParserTest {
         assertEquals(epoch(2026, 12, 10, 9, 30, 45), p.parse("VID_20261210_093045.mp4"))
     }
 
+    @Test fun `parses DJI prefix`() {
+        assertEquals(epoch(2026, 12, 10, 9, 30, 33), p.parse("DJI_20261210_093033.WAV"))
+    }
+
     @Test fun `parses without VID and without seconds`() {
         assertEquals(epoch(2026, 12, 10, 9, 30, 0), p.parse("20261210-0930.wav"))
     }

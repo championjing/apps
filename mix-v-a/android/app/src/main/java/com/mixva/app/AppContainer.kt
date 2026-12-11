@@ -9,6 +9,8 @@ import com.mixva.app.domain.align.AlignUseCase
 import com.mixva.app.domain.cleanup.CleanupUseCase
 import com.mixva.app.domain.emitter.EmitterRetryUseCase
 import com.mixva.app.domain.export.ExportUseCase
+import com.mixva.app.domain.match.TimestampParser
+import com.mixva.app.ui.model.MixSession
 import com.mixva.app.domain.preview.PreviewUseCase
 import com.mixva.app.domain.usecase.RecoverStaleWorkUseCase
 import com.mixva.app.domain.usecase.SaveToAlbumUseCase
@@ -42,4 +44,6 @@ class AppContainer(context: Context) {
     val pathResolver: PathResolver = SafPathResolver(context, cacheDir)
     val recoverStale = RecoverStaleWorkUseCase(recordRepository, fileStore)
     val player = Media3PreviewPlayer(context)
+    val timestampParser = TimestampParser()
+    val session = MixSession()
 }
