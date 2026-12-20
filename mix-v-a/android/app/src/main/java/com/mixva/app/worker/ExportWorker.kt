@@ -19,7 +19,7 @@ class ExportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val input = ExportInput(
             recordId = id, videoPath = video, micPath = mic,
             offsetMs = record.offsetMs.toInt(), durationMs = record.durationMs,
-            videoBaseName = record.fileName.removeSuffix(".mp4").substringBeforeLast("_mic_"),
+            videoBaseName = com.mixva.app.domain.export.ExportCommand.baseName(record.fileName),
             outputName = inputData.getString(KEY_NAME)
         )
         val outcome = c.exportUseCase.export(input) { p ->

@@ -1,11 +1,21 @@
 package com.mixva.app.domain.align
 
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 object Aligner {
-    /** 返回 lag：满足 ref[i] ≈ mic[i - lag]；正=内录晚开始。粗定位按重叠能量归一化。 */
-    fun bestLagSamples(ref: DoubleArray, mic: DoubleArray, maxLag: Int): Int {
+    /**
+     * 返回 lag：满足 ref[i] ≈ mic[i - lag]；正=内录晚开始。
+     * 只在 [minLag, maxLag] 内找峰，并要求重叠长度不小于 [minOverlap]，
+     * 避免短重叠区的偶然高相关被当成峰值。
+     */
+    fun bestLagSamples(
+        ref: DoubleArray,
+        mic: DoubleArray,
+        minLag: Int,
+        maxLag: Int,
+        minOverlap: Int
+    ): Int {
+        if (ref.isEmpty() || mic.isEmpty() || minLag > maxLag) return 0
         val n = nextPow2(ref.size + mic.size)
         val ar = DoubleArray(n); val ai = DoubleArray(n)
         val br = DoubleArray(n); val bi = DoubleArray(n)
@@ -25,10 +35,10 @@ object Aligner {
         var best = 0; var bestVal = -Double.MAX_VALUE
         for (k in 0 until n) {
             val lag = if (k > n / 2) k - n else k
-            if (abs(lag) > maxLag) continue
+            if (lag < minLag || lag > maxLag) continue
             val start = maxOf(0, lag)
             val end = minOf(ref.size, mic.size + lag)
-            if (end - start < 32) continue
+            if (end - start < minOverlap || end - start < 32) continue
             val eA = prefA[end] - prefA[start]
             val eB = prefB[end - lag] - prefB[start - lag]
             if (eA <= 0.0 || eB <= 0.0) continue
@@ -45,8 +55,10 @@ object Aligner {
     }
 
     fun bestLagInRange(ref: DoubleArray, mic: DoubleArray, lo: Int, hi: Int): Int {
-        var best = lo; var bestVal = -Double.MAX_VALUE
-        for (lag in lo..hi) {
+        val minLag = maxOf(lo, -mic.size + 1)
+        val maxLag = minOf(hi, ref.size - 1)
+        var best = minLag; var bestVal = -Double.MAX_VALUE
+        for (lag in minLag..maxLag) {
             val v = ncc(ref, mic, lag)
             if (v > bestVal) { bestVal = v; best = lag }
         }

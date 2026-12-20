@@ -17,7 +17,13 @@ class AlignCoordinatorTest {
     }
 
     private class FakeAligner(var result: AlignResult) : AlignPort {
-        override fun align(refSamples: ShortArray, micSamples: ShortArray, sampleRate: Int) = result
+        override fun align(
+            refSamples: ShortArray,
+            micSamples: ShortArray,
+            sampleRate: Int,
+            seedOffsetMs: Int?,
+            searchRadiusMs: Int
+        ) = result
     }
 
     private fun coord(pcm: PcmPort, a: AlignPort) = AlignCoordinator(pcm, a)

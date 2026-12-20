@@ -21,6 +21,8 @@ class Media3PreviewPlayer(context: Context) {
 
     fun pause() = player.pause()
 
+    fun resume() = player.play()
+
     val positionMs: Long get() = player.currentPosition
 
     val durationMs: Long get() = player.duration.coerceAtLeast(0)

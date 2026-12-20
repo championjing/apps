@@ -35,7 +35,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-enum class MixIconKind { Back, Chevron, Play, Pause, Wave, Video, Check, Clock, Share, Trash }
+enum class MixIconKind { Back, Chevron, Play, Pause, Restart, Wave, Video, Check, Clock, Share, Trash, Folder }
 
 @Composable
 fun MixScreen(
@@ -97,7 +97,7 @@ fun MixTopBar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScop
     }
 }
 
-private val STEP_LABELS = listOf("视频", "匹配", "对齐", "导出", "完成")
+private val STEP_LABELS = listOf("视频", "对齐", "完成")
 
 @Composable
 fun StepBar(current: Int) {
@@ -403,6 +403,13 @@ fun MixIcon(kind: MixIconKind, size: Dp, tint: Color) {
                 drawRect(tint, p(7f, 5f), Size(3.2f * s, 14 * s))
                 drawRect(tint, p(13.8f, 5f), Size(3.2f * s, 14 * s))
             }
+            MixIconKind.Restart -> {
+                drawRect(tint, p(5f, 5f), Size(2.4f * s, 14 * s))
+                val path = Path().apply {
+                    moveTo(19 * s, 5 * s); lineTo(19 * s, 19 * s); lineTo(8.5f * s, 12 * s); close()
+                }
+                drawPath(path, tint)
+            }
             MixIconKind.Wave -> {
                 val hs = listOf(4f, 9f, 16f, 7f, 13f, 6f, 1f)
                 hs.forEachIndexed { i, h ->
@@ -413,6 +420,13 @@ fun MixIcon(kind: MixIconKind, size: Dp, tint: Color) {
             MixIconKind.Video -> {
                 drawRoundRect(tint, p(2f, 5f), Size(14 * s, 14 * s), CornerRadius(2.5f * s), style = Stroke(w * 0.75f))
                 val path = Path().apply { moveTo(16.5f * s, 9.5f * s); lineTo(21 * s, 7 * s); lineTo(21 * s, 17 * s); lineTo(16.5f * s, 14.5f * s); close() }
+                drawPath(path, tint, style = Stroke(w * 0.75f))
+            }
+            MixIconKind.Folder -> {
+                val path = Path().apply {
+                    moveTo(3 * s, 6.5f * s); lineTo(9 * s, 6.5f * s); lineTo(11 * s, 9 * s)
+                    lineTo(21 * s, 9 * s); lineTo(21 * s, 18.5f * s); lineTo(3 * s, 18.5f * s); close()
+                }
                 drawPath(path, tint, style = Stroke(w * 0.75f))
             }
             MixIconKind.Check -> {

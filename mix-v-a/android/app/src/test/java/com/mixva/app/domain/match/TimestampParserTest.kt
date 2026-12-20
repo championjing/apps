@@ -24,6 +24,18 @@ class TimestampParserTest {
         assertEquals(epoch(2026, 1, 2, 3, 4, 5), p.parse("20260102_030405.WAV"))
     }
 
+    @Test fun `parses timestamp after device prefix with digits`() {
+        assertEquals(epoch(2026, 12, 12, 21, 57, 18), p.parse("TX01_MIC019_20261212_215718_orig.wav"))
+    }
+
+    @Test fun `parses timestamp in folder style name`() {
+        assertEquals(epoch(2026, 10, 24, 7, 59, 18), p.parse("TX_MIC001_20261024_075918"))
+    }
+
+    @Test fun `parses timestamp not at start`() {
+        assertEquals(epoch(2026, 12, 10, 9, 30, 45), p.parse("录音_备份_20261210_093045_v2.wav"))
+    }
+
     @Test fun `returns null for non timestamp name`() {
         assertNull(p.parse("recording.wav"))
     }

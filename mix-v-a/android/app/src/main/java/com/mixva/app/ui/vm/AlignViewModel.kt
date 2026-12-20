@@ -8,9 +8,11 @@ import com.mixva.app.domain.preview.PreviewClips
 import com.mixva.app.domain.preview.PreviewController
 import com.mixva.app.ui.screen.AlignUiState
 import com.mixva.app.ui.screen.PreviewTrack
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -23,8 +25,12 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
     private var videoPath: String? = null
     private var micPath: String? = null
     private var clips: PreviewClips? = null
+    private var loadedId: Long? = null
+    private var prepared = false
 
     fun load(recordId: Long) = viewModelScope.launch {
+        if (loadedId == recordId && _state.value.micName.isNotBlank()) return@launch
+        loadedId = recordId
         try { loadInner(recordId) } catch (t: Throwable) {
             _state.value = _state.value.copy(loading = false, message = "音频处理失败：${t.message ?: t.javaClass.simpleName}")
         }
@@ -39,27 +45,51 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
         videoPath = v; micPath = m
         if (v == null) { _state.value = _state.value.copy(loading = false, message = "无法读取视频"); return }
         if (m == null) { _state.value = _state.value.copy(loading = false, message = "请重新选择内录 WAV"); return }
-        val duration = c.media.probe(v)?.durationMs ?: record.durationMs
-        val refWave = waveOf(c.pcm.extract(v, 0, 20_000))
-        val micWave = waveOf(c.pcm.extract(m, 0, 20_000))
-        when (val out = c.alignCoordinator.align(v, m, duration)) {
+        _state.value = _state.value.copy(videoPath = v)
+
+        val videoStamp = c.timestampParser.parse(record.fileName)
+        val micStamp = record.sourceWav?.let { c.timestampParser.parse(it) }
+        val seed = if (videoStamp != null && micStamp != null) micStamp - videoStamp else null
+
+        var duration = record.durationMs
+        var refWave: List<Float> = emptyList()
+        var micWave: List<Float> = emptyList()
+        var refWaveMs = 0L
+        var micWaveMs = 0L
+        var outcome: AlignOutcome = AlignOutcome.DecodeFailed
+        withContext(Dispatchers.Default) {
+            duration = c.media.probe(v)?.durationMs ?: record.durationMs
+            val refSamples = c.pcm.extract(v, 0, 20_000)
+            val micSamples = c.pcm.extract(m, 0, 20_000)
+            refWave = waveOf(refSamples)
+            micWave = waveOf(micSamples)
+            refWaveMs = refSamples?.size?.let { it * 1000L / 16_000 } ?: 0L
+            micWaveMs = micSamples?.size?.let { it * 1000L / 16_000 } ?: 0L
+            outcome = c.alignCoordinator.align(v, m, duration, seed)
+        }
+        when (val out = outcome) {
             is AlignOutcome.Ok -> _state.value = _state.value.copy(
                 offsetMs = out.offsetMs, confidence = out.confidence, needsRefine = false,
-                refWave = refWave, micWave = micWave, loading = false,
+                refWave = refWave, micWave = micWave, refWaveMs = refWaveMs, micWaveMs = micWaveMs,
+                loading = false,
                 videoName = record.fileName, micName = record.sourceWav ?: "", durationMs = duration
             )
             is AlignOutcome.NeedsRefine -> _state.value = _state.value.copy(
                 offsetMs = out.offsetMs, confidence = out.confidence, needsRefine = true,
-                refWave = refWave, micWave = micWave, loading = false,
+                refWave = refWave, micWave = micWave, refWaveMs = refWaveMs, micWaveMs = micWaveMs,
+                loading = false,
                 videoName = record.fileName, micName = record.sourceWav ?: "", durationMs = duration
             )
             AlignOutcome.NoVideoAudio -> _state.value = _state.value.copy(
                 offsetMs = 0, confidence = 0.0, needsRefine = true,
-                refWave = refWave, micWave = micWave, loading = false,
-                message = "视频无音轨，请手动对齐"
+                refWave = refWave, micWave = micWave, refWaveMs = refWaveMs, micWaveMs = micWaveMs,
+                loading = false, videoName = record.fileName, micName = record.sourceWav ?: "",
+                durationMs = duration, message = "视频无音轨，请手动对齐"
             )
             AlignOutcome.NoOverlap -> _state.value = _state.value.copy(
-                refWave = refWave, micWave = micWave, loading = false, message = "内录与视频时间不重叠"
+                refWave = refWave, micWave = micWave, refWaveMs = refWaveMs, micWaveMs = micWaveMs,
+                loading = false, videoName = record.fileName, micName = record.sourceWav ?: "",
+                durationMs = duration, message = "内录与视频时间不重叠，可手动调整偏移后生成"
             )
             AlignOutcome.DecodeFailed -> _state.value = _state.value.copy(
                 loading = false, message = "音频解码失败"
@@ -73,22 +103,40 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
         preview.onOffsetChanged(ms)
     }
 
+    fun onRefVolume(v: Float) {
+        _state.value = _state.value.copy(refVolume = v.coerceIn(0f, 2f))
+        preview.onOffsetChanged(_state.value.offsetMs)
+    }
+
+    fun onMicVolume(v: Float) {
+        _state.value = _state.value.copy(micVolume = v.coerceIn(0f, 2f))
+        preview.onOffsetChanged(_state.value.offsetMs)
+    }
+
     fun onTrack(t: PreviewTrack) {
         _state.value = _state.value.copy(track = t)
         playCurrent()
     }
 
+    fun onPlayFromStart() {
+        playCurrent()
+    }
+
     fun onTogglePreview() {
-        if (_state.value.playing) {
+        val s = _state.value
+        if (s.playing) {
             c.player.pause()
             ticker?.cancel()
-            _state.value = _state.value.copy(playing = false)
+            _state.value = s.copy(playing = false)
+        } else if (prepared && clips != null && s.posMs < s.previewDurationMs) {
+            c.player.resume()
+            _state.value = s.copy(playing = true)
+            startTicker()
         } else {
             playCurrent()
         }
     }
 
-    fun onAdopt() { _state.value = _state.value.copy(needsRefine = false) }
 
     fun onExport(recordId: Long, saveOffset: (Int) -> Unit) {
         saveOffset(_state.value.offsetMs)
@@ -98,7 +146,8 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
         val v = videoPath ?: return
         val m = micPath ?: return
         viewModelScope.launch {
-            clips = c.previewUseCase.build(v, m, offset, 0)
+            val s = _state.value
+            clips = c.previewUseCase.build(v, m, offset, 0, 12, s.refVolume, s.micVolume)
             playCurrent()
         }
     }
@@ -110,7 +159,10 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
             PreviewTrack.MIX -> clips?.mixed
         } ?: return
         c.player.play(path)
-        _state.value = _state.value.copy(playing = true, posMs = 0)
+        prepared = true
+        _state.value = _state.value.copy(
+            playing = true, posMs = 0, playToken = _state.value.playToken + 1
+        )
         startTicker()
     }
 
@@ -127,14 +179,14 @@ class AlignViewModel(private val c: AppContainer) : ViewModel() {
                     _state.value = _state.value.copy(playing = false)
                     break
                 }
-                delay(200)
+                delay(100)
             }
         }
     }
 
     private fun waveOf(samples: ShortArray?): List<Float> {
         if (samples == null || samples.isEmpty()) return emptyList()
-        val buckets = 240
+        val buckets = 1200
         val step = (samples.size / buckets).coerceAtLeast(1)
         return (0 until buckets).map { b ->
             var max = 0

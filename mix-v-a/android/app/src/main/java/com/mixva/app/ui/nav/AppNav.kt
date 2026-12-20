@@ -14,33 +14,24 @@ fun AppNav() {
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
-                onCleanup = { nav.navigate(Routes.CLEANUP) },
-                onImport = { nav.navigate(Routes.IMPORT) }
+                onImport = { nav.navigate(Routes.PREPARE) },
+                onGain = { nav.navigate(Routes.GAIN) }
             )
         }
-        composable(Routes.IMPORT) {
-            ImportScreen(onBack = { nav.popBackStack() }, onNext = { nav.navigate(Routes.MATCH) })
+        composable(Routes.GAIN) {
+            GainRoute(onBack = { nav.popBackStack() })
         }
-        composable(Routes.MATCH) {
-            MatchScreen(
+        composable(Routes.PREPARE) {
+            PrepareScreen(
                 onBack = { nav.popBackStack() },
                 onContinue = { id -> nav.navigate(Routes.align(id)) }
             )
         }
-        composable(Routes.CLEANUP) { CleanupScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.ALIGN, arguments = listOf(navArgument("recordId") { type = NavType.LongType })) { e ->
-            AlignRoute(e.arguments!!.getLong("recordId"), onBack = { nav.popBackStack() },
-                onExport = { id -> nav.navigate(Routes.export(id)) })
-        }
-        composable(Routes.EXPORT, arguments = listOf(navArgument("recordId") { type = NavType.LongType })) { e ->
-            ExportScreen(e.arguments!!.getLong("recordId"), onBack = { nav.popBackStack() },
-                onStarted = { id -> nav.navigate(Routes.progress(id)) })
-        }
-        composable(Routes.PROGRESS, arguments = listOf(navArgument("recordId") { type = NavType.LongType })) { e ->
-            ProgressScreen(
+            AlignRoute(
                 e.arguments!!.getLong("recordId"),
-                onDone = { id -> nav.navigate(Routes.done(id)) { popUpTo(Routes.PROGRESS) { inclusive = true } } },
-                onRetry = { nav.popBackStack() }
+                onBack = { nav.popBackStack() },
+                onDone = { id -> nav.navigate(Routes.done(id)) }
             )
         }
         composable(Routes.DONE, arguments = listOf(navArgument("recordId") { type = NavType.LongType })) { e ->
@@ -49,7 +40,7 @@ fun AppNav() {
                 onHome = { nav.popBackStack(Routes.HOME, false) },
                 onAgain = {
                     nav.popBackStack(Routes.HOME, false)
-                    nav.navigate(Routes.IMPORT)
+                    nav.navigate(Routes.PREPARE)
                 }
             )
         }

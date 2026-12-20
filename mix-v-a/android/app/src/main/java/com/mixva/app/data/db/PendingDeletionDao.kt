@@ -13,4 +13,5 @@ interface PendingDeletionDao {
     @Query("SELECT * FROM pending_deletions WHERE target='private' AND record_id IN (:ids)") suspend fun privateFor(ids: List<Long>): List<PendingDeletionEntity>
     @Query("SELECT * FROM pending_deletions WHERE target='private' AND record_id IS NULL") suspend fun orphanPrivate(): List<PendingDeletionEntity>
     @Query("SELECT * FROM pending_deletions WHERE target=:t AND uri=:uri LIMIT 1") suspend fun byTargetUri(t: String, uri: String): PendingDeletionEntity?
+    @Query("DELETE FROM pending_deletions WHERE record_id IN (:ids)") suspend fun deleteForRecords(ids: List<Long>)
 }

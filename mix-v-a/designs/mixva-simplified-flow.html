@@ -1,0 +1,2552 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="design-style-id" content="6ad188b127a5e03bdabcea1e" />
+    <meta name="design-style-name" content="Neutral Modern" />
+    <meta name="design-component-library" content="none" />
+    <title>MixVA 精简流程预览</title>
+    <style>
+      :root {
+        --bg: #f4f3f0;
+        --surface: #ffffff;
+        --surface-subtle: #faf9f6;
+        --fg: #1b1e1d;
+        --fg-2: #3c423f;
+        --muted: #6c7370;
+        --border: #e2e1dc;
+        --border-soft: #ecebe6;
+        --accent: #1e6b58;
+        --accent-soft: #e3efe9;
+        --accent-on: #ffffff;
+        --contrast-surface: #1b1e1d;
+        --contrast-text: #faf9f6;
+        --contrast-muted: #c9cecB;
+        --danger: #b3261e;
+        --danger-soft: #f7e7e5;
+        --wave-ref: #b6bcb8;
+        --wave-int: #1e6b58;
+
+        --font-display: "Inter", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-body: "Inter", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, "Menlo", monospace;
+
+        --text-4xl: 26px;
+        --text-2xl: 19px;
+        --text-lg: 16px;
+        --text-base: 14px;
+        --text-sm: 13px;
+        --text-xs: 11px;
+        --text-mono: 12px;
+        --leading-body: 1.62;
+
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --space-8: 32px;
+
+        --radius-md: 14px;
+        --radius-sm: 10px;
+        --radius-xs: 8px;
+        --radius-lg: 18px;
+        --radius-pill: 999px;
+
+        --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent) 28%, transparent);
+        --elev-raised: 2px 2px 10px color-mix(in oklab, var(--fg) 8%, transparent);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+      }
+
+      body {
+        font-family: var(--font-body);
+        font-size: var(--text-base);
+        line-height: var(--leading-body);
+        color: var(--fg);
+        background: var(--bg);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 28px 16px 48px;
+        gap: 18px;
+      }
+
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: var(--font-display);
+        text-wrap: balance;
+        letter-spacing: -0.01em;
+      }
+
+      p {
+        text-wrap: pretty;
+      }
+
+      button {
+        font-family: inherit;
+        color: inherit;
+        border: none;
+        background: none;
+        cursor: pointer;
+      }
+
+      input {
+        font-family: inherit;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- 预览工具条 ---------- */
+      .preview-bar {
+        width: min(680px, 100%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+      }
+
+      .preview-title {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+
+      .preview-title strong {
+        font-size: var(--text-sm);
+        font-weight: 600;
+      }
+
+      .preview-title span {
+        color: var(--muted);
+        font-size: var(--text-xs);
+      }
+
+      .preview-nav {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .nav-pill {
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: var(--text-xs);
+        font-weight: 500;
+        transition: background 150ms, color 150ms, border-color 150ms;
+      }
+
+      .nav-pill:hover {
+        border-color: var(--accent);
+        color: var(--fg);
+      }
+
+      .nav-pill.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-on);
+      }
+
+      /* ---------- 设备框 ---------- */
+      .android-device {
+        width: 380px;
+        max-width: 100%;
+        height: 820px;
+        border-radius: 30px;
+        overflow: hidden;
+        position: relative;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        box-shadow: 0 18px 50px color-mix(in oklab, var(--fg) 12%, transparent);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .android-status-bar {
+        height: 26px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 18px;
+        color: var(--fg-2);
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .android-indicators {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .android-indicators svg {
+        width: 13px;
+        height: 13px;
+        color: var(--fg-2);
+      }
+
+      .android-content {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+      }
+
+      .android-nav-bar {
+        height: 30px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .android-nav-bar::after {
+        content: "";
+        width: 128px;
+        height: 4px;
+        border-radius: var(--radius-pill);
+        background: color-mix(in oklab, var(--fg) 32%, transparent);
+      }
+
+      /* ---------- 页面骨架 ---------- */
+      .view {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+      }
+
+      .appbar {
+        height: 54px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+      }
+
+      .appbar h2 {
+        font-size: var(--text-lg);
+        font-weight: 600;
+        flex: 1;
+      }
+
+      .icon-btn {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-sm);
+        color: var(--fg);
+        transition: background 150ms;
+      }
+
+      .icon-btn:active {
+        background: var(--surface-subtle);
+      }
+
+      .icon-btn svg {
+        width: 20px;
+        height: 20px;
+      }
+
+      .stepbar {
+        flex: none;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .step {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .step-dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1.5px solid var(--border);
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .step.active {
+        color: var(--fg);
+        font-weight: 600;
+      }
+
+      .step.active .step-dot,
+      .step.done .step-dot {
+        border-color: var(--accent);
+      }
+
+      .step.active .step-dot {
+        background: var(--accent);
+        color: var(--accent-on);
+      }
+
+      .step.done .step-dot {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .step-line {
+        width: 14px;
+        height: 1px;
+        background: var(--border);
+        margin: 0 2px;
+      }
+
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 20px 20px 12px;
+        scrollbar-width: none;
+      }
+
+      .scroll::-webkit-scrollbar {
+        display: none;
+      }
+
+      .scroll > * {
+        flex-shrink: 0;
+      }
+
+      .bottom {
+        flex: none;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        padding: 12px 20px 16px;
+      }
+
+      /* ---------- 通用内容 ---------- */
+      .hero-mark {
+        width: 52px;
+        height: 52px;
+        border-radius: 15px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        margin-bottom: 20px;
+      }
+
+      .hero-mark svg {
+        width: 26px;
+        height: 26px;
+      }
+
+      .eyebrow {
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        color: var(--muted);
+        margin-bottom: 9px;
+      }
+
+      .page-title {
+        font-size: var(--text-4xl);
+        line-height: 1.3;
+        font-weight: 600;
+        letter-spacing: -0.3px;
+        margin-bottom: 10px;
+        white-space: pre-line;
+      }
+
+      .lede {
+        color: var(--muted);
+        font-size: var(--text-sm);
+        line-height: 1.7;
+        margin-bottom: 22px;
+      }
+
+      .section-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .section-label {
+        font-size: var(--text-xs);
+        font-weight: 600;
+      }
+
+      .section-toggle {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+        min-height: 44px;
+        padding: 0;
+        color: var(--fg);
+      }
+
+      .section-toggle svg {
+        width: 14px;
+        height: 14px;
+        color: var(--muted);
+        transition: transform 150ms;
+      }
+
+      .section-toggle.open svg {
+        transform: rotate(180deg);
+      }
+
+      .link-btn {
+        color: var(--accent);
+        font-size: var(--text-xs);
+        font-weight: 600;
+        padding: 4px;
+        border-radius: 6px;
+      }
+
+      .count {
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 14px;
+        margin-bottom: 10px;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: var(--text-xs);
+        line-height: 1.65;
+      }
+
+      .hint-strong {
+        color: var(--fg);
+      }
+
+      /* ---------- 首页记录 ---------- */
+      .record-head {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+      }
+
+      .record-icon {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 9px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+      }
+
+      .record-icon svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .record-main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .record-name {
+        font-size: var(--text-sm);
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .record-sub {
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-top: 3px;
+    }
+
+      .chev {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        color: var(--muted);
+        display: grid;
+        place-items: center;
+        transition: transform 150ms;
+      }
+
+      .record.open .chev {
+        transform: rotate(180deg);
+      }
+
+      .chev svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-pill);
+        font-size: 10px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        background: transparent;
+      }
+
+      .tag.on {
+        background: var(--accent-soft);
+        border-color: color-mix(in oklab, var(--accent) 40%, var(--border));
+        color: var(--accent);
+      }
+
+      .record-status {
+        margin-left: auto;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .record-status.good {
+        color: var(--accent);
+      }
+
+      .record-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .open-video {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 32px;
+        padding: 0 2px;
+        color: var(--accent);
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+
+      .open-video svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      .record-body {
+        display: none;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+
+      .record.open .record-body {
+        display: block;
+      }
+
+      .tag-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      .empty {
+        border: 1px dashed var(--border);
+        border-radius: var(--radius-md);
+        padding: 26px 18px;
+        text-align: center;
+        color: var(--muted);
+        font-size: var(--text-xs);
+      }
+
+      /* ---------- 按钮 ---------- */
+      .btn {
+        width: 100%;
+        min-height: 48px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: transform 120ms, background 150ms, opacity 150ms;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: var(--accent-on);
+      }
+
+      .btn-primary:disabled {
+        background: color-mix(in oklab, var(--accent) 38%, var(--surface));
+        color: color-mix(in oklab, var(--accent-on) 70%, transparent);
+        cursor: default;
+      }
+
+      .btn-secondary {
+        background: transparent;
+        color: var(--fg);
+        border: 1px solid var(--border);
+      }
+
+      .btn-row {
+        display: flex;
+        gap: 10px;
+      }
+
+      .btn-row .btn {
+        flex: 1;
+      }
+
+      /* ---------- 选视频 ---------- */
+      .video-card {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 14px;
+        background: var(--surface);
+        border: 1px solid var(--accent);
+        border-radius: var(--radius-md);
+        text-align: left;
+        margin-bottom: 16px;
+      }
+
+      .video-thumb {
+        width: 46px;
+        height: 46px;
+        flex: none;
+        border-radius: 9px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+      }
+
+      .video-thumb svg {
+        width: 20px;
+        height: 20px;
+      }
+
+      .video-name {
+        font-size: var(--text-sm);
+        font-weight: 600;
+      }
+
+      .video-sub {
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-top: 3px;
+      }
+
+      .badge {
+        margin-left: auto;
+        flex: none;
+        font-size: 10px;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border-radius: var(--radius-pill);
+        padding: 3px 8px;
+      }
+
+      .candidate {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 12px 13px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+        margin-bottom: 8px;
+        text-align: left;
+        transition: border-color 150ms, background 150ms;
+      }
+
+      .candidate.picked {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .radio {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        border-radius: 50%;
+        border: 1.5px solid var(--border);
+        display: grid;
+        place-items: center;
+        background: var(--surface-subtle);
+      }
+
+      .candidate.picked .radio {
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+
+      .candidate.picked .radio::after {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent-on);
+      }
+
+      .cand-main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .cand-name {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .cand-sub {
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-top: 4px;
+      }
+
+      .score {
+        font-family: var(--font-mono);
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .candidate.picked .score {
+        color: var(--accent);
+      }
+
+      .manual-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--accent);
+        font-size: var(--text-xs);
+        font-weight: 600;
+        min-height: 44px;
+        padding: 0 2px;
+      }
+
+      .manual-toggle svg {
+        width: 14px;
+        height: 14px;
+        transition: transform 150ms;
+      }
+
+      .manual-toggle.open svg {
+        transform: rotate(90deg);
+      }
+
+      .manual-panel {
+        margin-top: 4px;
+      }
+
+      .manual-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .manual-row .btn {
+        min-height: 44px;
+        font-size: var(--text-xs);
+      }
+
+      .manual-note {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      /* ---------- 对齐 ---------- */
+      .align-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        margin-bottom: 14px;
+        font-size: var(--text-xs);
+        color: var(--muted);
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+        flex: none;
+      }
+
+      .align-status strong {
+        color: var(--fg);
+        font-weight: 600;
+      }
+
+      .wave-card {
+        padding: 12px;
+      }
+
+      .wave-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 9px;
+      }
+
+      .wave-title {
+        flex: 1;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      .mini-btn {
+        width: 30px;
+        height: 30px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-xs);
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        color: var(--fg);
+      }
+
+      .mini-btn.accent {
+        color: var(--accent);
+      }
+
+      .mini-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .track-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      .track-btn {
+        min-height: 32px;
+        padding: 0 10px;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      .track-btn.active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .wave-wrap {
+        position: relative;
+        height: 150px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-xs);
+        background: var(--surface-subtle);
+        overflow: hidden;
+        touch-action: none;
+      }
+
+      .wave-wrap canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .wave-label {
+        position: absolute;
+        font-size: 9px;
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      .wave-label.ref {
+        top: 6px;
+        left: 7px;
+      }
+
+      .wave-label.int {
+        bottom: 6px;
+        left: 7px;
+        color: var(--accent);
+      }
+
+      .wave-offset {
+        position: absolute;
+        top: 6px;
+        right: 7px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 600;
+        color: var(--accent);
+        pointer-events: none;
+      }
+
+      .wave-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .time {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .progress {
+        flex: 1;
+        height: 4px;
+        border-radius: var(--radius-pill);
+        background: var(--border);
+        overflow: hidden;
+      }
+
+      .progress > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: var(--accent);
+      }
+
+      .preview-note {
+        display: flex;
+        gap: 7px;
+        align-items: flex-start;
+        margin-top: 9px;
+        color: var(--muted);
+        font-size: 10.5px;
+        line-height: 1.6;
+      }
+
+      .preview-note svg {
+        width: 13px;
+        height: 13px;
+        flex: none;
+        margin-top: 2px;
+        color: var(--accent);
+      }
+
+      .advanced-toggle {
+        width: 100%;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: var(--text-xs);
+        padding: 0 2px;
+      }
+
+      .advanced-toggle svg {
+        width: 14px;
+        height: 14px;
+        transition: transform 150ms;
+      }
+
+      .advanced-toggle.open svg {
+        transform: rotate(180deg);
+      }
+
+      .advanced-panel {
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+        margin-top: 2px;
+      }
+
+      .field-label {
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-bottom: 6px;
+      }
+
+      .ms-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .ms-input {
+        flex: 1;
+        height: 42px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-xs);
+        background: var(--surface-subtle);
+        padding: 0 12px;
+        font-family: var(--font-mono);
+        font-size: var(--text-base);
+        color: var(--fg);
+      }
+
+      .ms-unit {
+        color: var(--muted);
+        font-size: var(--text-xs);
+      }
+
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .slider-row label {
+        width: 60px;
+        flex: none;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      input[type="range"] {
+        flex: 1;
+        accent-color: var(--accent);
+      }
+
+      .slider-val {
+        width: 40px;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--fg);
+      }
+
+      .summary-line {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-top: 10px;
+        overflow: hidden;
+      }
+
+      .summary-line .mono {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* ---------- 完成 ---------- */
+      .done-card {
+        text-align: center;
+        padding: 20px 16px;
+      }
+
+      .done-mark {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        margin: 0 auto 14px;
+      }
+
+      .done-mark svg {
+        width: 26px;
+        height: 26px;
+      }
+
+      .done-title {
+        font-size: var(--text-2xl);
+        font-weight: 600;
+        margin-bottom: 7px;
+      }
+
+      .done-sub {
+        color: var(--muted);
+        font-size: var(--text-xs);
+        line-height: 1.7;
+      }
+
+      .thumb {
+        height: 150px;
+        border-radius: var(--radius-sm);
+        background: linear-gradient(160deg, var(--accent-soft), var(--surface-subtle) 55%, color-mix(in oklab, var(--accent) 16%, var(--surface-subtle)));
+        border: 1px solid var(--border);
+        margin: 16px 0 12px;
+        display: grid;
+        place-items: center;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .thumb .play {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: color-mix(in oklab, var(--fg) 58%, transparent);
+        color: var(--contrast-text);
+        display: grid;
+        place-items: center;
+      }
+
+      .thumb .play svg {
+        width: 20px;
+        height: 20px;
+      }
+
+      .thumb .duration {
+        position: absolute;
+        right: 9px;
+        bottom: 9px;
+        background: color-mix(in oklab, var(--fg) 62%, transparent);
+        color: var(--contrast-text);
+        font-size: 9.5px;
+        padding: 3px 6px;
+        border-radius: 5px;
+      }
+
+      .file-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+
+      .file-line span:last-child {
+        margin-left: auto;
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 10.5px;
+      }
+
+      .saved-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--accent-soft);
+        border: 1px solid color-mix(in oklab, var(--accent) 38%, var(--border));
+        border-radius: var(--radius-sm);
+        padding: 10px 12px;
+        color: var(--fg);
+        font-size: 11.5px;
+        margin-bottom: 10px;
+      }
+
+      .saved-banner svg {
+        width: 16px;
+        height: 16px;
+        color: var(--accent);
+        flex: none;
+      }
+
+      .text-link {
+        width: 100%;
+        min-height: 44px;
+        color: var(--accent);
+        font-size: var(--text-sm);
+        font-weight: 600;
+      }
+
+      /* ---------- 横屏示意 ---------- */
+      .landscape {
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        padding: 10px 12px;
+      }
+
+      .landscape-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .landscape-head strong {
+        font-size: var(--text-xs);
+        flex: 1;
+      }
+
+      .landscape-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        min-height: 0;
+      }
+
+      .landscape-video,
+      .landscape-wave {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        min-height: 0;
+      }
+
+      .landscape-video {
+        background: var(--contrast-surface);
+        color: var(--contrast-muted);
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+      }
+
+      .landscape-wave {
+        background: var(--surface-subtle);
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .landscape-wave canvas {
+        width: 100%;
+        flex: 1;
+      }
+
+      .landscape-tip {
+        color: var(--muted);
+        font-size: 9.5px;
+        margin-top: 6px;
+        text-align: center;
+      }
+
+      /* ---------- 弹窗 / 提示 ---------- */
+      .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 80;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .modal:not([hidden]) {
+        display: grid;
+        place-items: center;
+      }
+
+      .modal-backdrop {
+        position: absolute;
+        inset: 0;
+        background: color-mix(in oklab, var(--fg) 40%, transparent);
+      }
+
+      .modal-card {
+        position: relative;
+        width: min(340px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--elev-raised);
+        padding: 20px;
+      }
+
+      .modal-card h3 {
+        font-size: var(--text-lg);
+        margin-bottom: 8px;
+      }
+
+      .modal-card p {
+        color: var(--muted);
+        font-size: var(--text-xs);
+        line-height: 1.7;
+        margin-bottom: 14px;
+      }
+
+      .clear-list {
+        max-height: 214px;
+        overflow-y: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        margin-bottom: 10px;
+        scrollbar-width: none;
+      }
+
+      .clear-list::-webkit-scrollbar {
+        display: none;
+      }
+
+      .clear-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      .clear-item:last-child {
+        border-bottom: none;
+      }
+
+      .clear-item input {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        accent-color: var(--accent);
+      }
+
+      .clear-item .clear-main {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .clear-item .clear-name {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .clear-item .clear-sub {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        margin-top: 2px;
+      }
+
+      .select-all {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 32px;
+        margin-bottom: 12px;
+        color: var(--muted);
+        font-size: var(--text-xs);
+        cursor: pointer;
+      }
+
+      .select-all input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--accent);
+      }
+
+      .player-card {
+        width: min(360px, 100%);
+      }
+
+      .player-screen {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        border-radius: var(--radius-sm);
+        background: var(--contrast-surface);
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        margin-bottom: 10px;
+      }
+
+      .player-frame {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(160deg, var(--accent-soft), var(--surface-subtle) 55%, color-mix(in oklab, var(--accent) 18%, var(--surface-subtle)));
+      }
+
+      .player-play {
+        position: relative;
+        z-index: 1;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: color-mix(in oklab, var(--fg) 58%, transparent);
+        color: var(--contrast-text);
+        display: grid;
+        place-items: center;
+      }
+
+      .player-play svg {
+        width: 20px;
+        height: 20px;
+      }
+
+      .player-time {
+        position: absolute;
+        right: 9px;
+        bottom: 9px;
+        z-index: 1;
+        background: color-mix(in oklab, var(--fg) 62%, transparent);
+        color: var(--contrast-text);
+        font-size: 9.5px;
+        padding: 3px 6px;
+        border-radius: 5px;
+      }
+
+      .toast {
+        position: absolute;
+        left: 50%;
+        bottom: 56px;
+        transform: translateX(-50%) translateY(8px);
+        background: var(--contrast-surface);
+        color: var(--contrast-text);
+        border-radius: var(--radius-pill);
+        padding: 9px 16px;
+        font-size: 11.5px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms, transform 180ms;
+        z-index: 60;
+        max-width: calc(100% - 40px);
+        text-align: center;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="preview-bar">
+      <div class="preview-title">
+        <strong>MixVA · 精简流程预览</strong>
+        <span>点下方步骤跳转，或按页面底部按钮走完整流程</span>
+      </div>
+      <nav class="preview-nav" aria-label="原型页面导航">
+        <button class="nav-pill active" type="button" data-view-link="home">首页</button>
+        <button class="nav-pill" type="button" data-view-link="prepare">选视频</button>
+        <button class="nav-pill" type="button" data-view-link="align">对齐</button>
+        <button class="nav-pill" type="button" data-view-link="done">完成</button>
+      </nav>
+    </header>
+
+    <div class="android-device">
+      <div class="android-status-bar">
+        <span class="mono">14:28</span>
+        <span class="android-indicators" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18v-4M9 18v-7M14 18V8M19 18V5"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9a12 12 0 0 1 16 0M7 12.5a8 8 0 0 1 10 0M10 16a3 3 0 0 1 4 0"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="16" height="10" rx="3"/><path d="M21 10v4"/></svg>
+        </span>
+      </div>
+
+      <div class="android-content">
+        <!-- ============ 首页 ============ -->
+        <section class="view" data-view="home">
+          <div class="appbar">
+            <h2>内录音轨合成</h2>
+          </div>
+          <div class="scroll">
+            <div class="hero-mark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4M21 12h0"/></svg>
+            </div>
+            <p class="eyebrow">DJI MIC MINI 2S · 内录</p>
+            <h1 class="page-title">把内录音轨
+换进视频里</h1>
+            <p class="lede">发射端内录更干净。对齐两条音轨的时间差之后，用内录替换手机视频的原声，画面保持原样。</p>
+
+            <div class="section-row">
+              <button class="section-toggle" type="button" id="recordsToggle" aria-expanded="false" aria-controls="recordsWrap">
+                <span class="section-label">合成记录</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <button class="link-btn" type="button" data-open-dialog="clear" id="clearBtn">清除记录</button>
+              <span class="count" id="recordCount">2 条</span>
+            </div>
+
+            <div id="recordsWrap" hidden>
+              <div id="recordList">
+                <article class="record card" data-record-id="recordOne">
+                  <button class="record-head" type="button" data-toggle-record="recordOne" aria-expanded="false">
+                    <span class="record-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5 21 7v10l-5-3.5"/></svg>
+                    </span>
+                    <span class="record-main">
+                      <span class="record-name">VID_20261219_1420_mic_p1250ms.mp4</span>
+                      <span class="record-sub">02:14 · 偏移 +1.250s · 今天 14:20</span>
+                    </span>
+                    <span class="record-status good">已保存到相册</span>
+                    <span class="chev" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                  </button>
+                  <div class="record-meta">
+                    <span class="tag on">咖啡馆</span>
+                    <span class="tag">B-roll</span>
+                    <button class="open-video" type="button" data-open-video="recordOne">
+                      <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
+                      打开成片
+                    </button>
+                  </div>
+                  <div class="record-body">
+                    <div class="tag-grid">
+                      <button class="tag on" type="button" data-tag>咖啡馆</button>
+                      <button class="tag" type="button" data-tag>B-roll</button>
+                      <button class="tag" type="button" data-tag>待剪辑</button>
+                    </div>
+                    <div class="hint">点标签即可切换，改动会立即保存到这条记录。</div>
+                  </div>
+                </article>
+
+                <article class="record card" data-record-id="recordTwo">
+                  <button class="record-head" type="button" data-toggle-record="recordTwo" aria-expanded="false">
+                    <span class="record-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5 21 7v10l-5-3.5"/></svg>
+                    </span>
+                    <span class="record-main">
+                      <span class="record-name">VID_20261219_1032_mic_n860ms.mp4</span>
+                      <span class="record-sub">01:08 · 偏移 -0.860s · 今天 10:32</span>
+                    </span>
+                    <span class="record-status">待保存</span>
+                    <span class="chev" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                  </button>
+                  <div class="record-meta">
+                    <span class="tag on">待剪辑</span>
+                    <button class="open-video" type="button" data-open-video="recordTwo">
+                      <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
+                      打开视频
+                    </button>
+                  </div>
+                  <div class="record-body">
+                    <div class="tag-grid">
+                      <button class="tag" type="button" data-tag>咖啡馆</button>
+                      <button class="tag" type="button" data-tag>B-roll</button>
+                      <button class="tag on" type="button" data-tag>待剪辑</button>
+                    </div>
+                    <div class="hint">点标签即可切换，改动会立即保存到这条记录。</div>
+                  </div>
+                </article>
+              </div>
+
+              <div class="empty" id="emptyState" hidden>还没有合成记录。点下方「开始合成」选一条视频。</div>
+            </div>
+
+            <div class="card" style="margin-top: 6px;">
+              <p class="hint">文件名带录制时间戳，选一条视频就能自动找到对应那段。合成结果记在本地，保存到相册后本机不留副本。</p>
+            </div>
+          </div>
+          <div class="bottom">
+            <button class="btn btn-primary" type="button" data-goto="prepare">开始合成</button>
+          </div>
+        </section>
+
+        <!-- ============ 选视频 + 匹配 ============ -->
+        <section class="view" data-view="prepare" hidden>
+          <div class="appbar">
+            <button class="icon-btn" type="button" aria-label="返回首页" data-goto="home">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+            </button>
+            <h2>选择视频</h2>
+          </div>
+          <div class="stepbar" aria-label="步骤 1 / 3">
+            <span class="step active"><span class="step-dot">1</span>视频</span>
+            <span class="step-line"></span>
+            <span class="step"><span class="step-dot">2</span>对齐</span>
+            <span class="step-line"></span>
+            <span class="step"><span class="step-dot">3</span>完成</span>
+          </div>
+          <div class="scroll">
+            <p class="eyebrow">STEP 01</p>
+            <h1 class="page-title">选视频并匹配内录</h1>
+            <p class="lede">选一条视频，按文件名时间戳自动找同一场内录。已为你选中时间最接近的一条。</p>
+
+            <button class="video-card" type="button" id="videoCard">
+              <span class="video-thumb">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5 21 7v10l-5-3.5"/></svg>
+              </span>
+              <span class="record-main">
+                <span class="video-name">VID_20261219_1420.mp4</span>
+                <span class="video-sub">02:14 · 14:20 拍摄 · 画面原样保留</span>
+              </span>
+              <span class="badge">已选择</span>
+            </button>
+
+            <div class="section-row">
+              <span class="section-label">找到 3 条候选</span>
+              <span class="count">按时间接近度排序</span>
+            </div>
+
+            <button class="candidate picked" type="button" data-candidate>
+              <span class="radio" aria-hidden="true"></span>
+              <span class="cand-main">
+                <span class="cand-name">DJI_20261219_142148.wav</span>
+                <span class="cand-sub">14:21:48 · 比视频晚 88 秒</span>
+              </span>
+              <span class="score">96%</span>
+            </button>
+            <button class="candidate" type="button" data-candidate>
+              <span class="radio" aria-hidden="true"></span>
+              <span class="cand-main">
+                <span class="cand-name">DJI_20261219_141956.wav</span>
+                <span class="cand-sub">14:19:56 · 比视频早 24 秒</span>
+              </span>
+              <span class="score">82%</span>
+            </button>
+            <button class="candidate" type="button" data-candidate>
+              <span class="radio" aria-hidden="true"></span>
+              <span class="cand-main">
+                <span class="cand-name">DJI_20261219_135402.wav</span>
+                <span class="cand-sub">13:54:02 · 比视频早 26 分钟</span>
+              </span>
+              <span class="score">41%</span>
+            </button>
+
+            <button class="manual-toggle" type="button" id="manualToggle" aria-expanded="false" aria-controls="manualPanel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+              没找到？手动指定内录
+            </button>
+            <div class="manual-panel" id="manualPanel" hidden>
+              <div class="manual-row">
+                <button class="btn btn-secondary" type="button" data-manual="选文件">选择 WAV 文件</button>
+                <button class="btn btn-secondary" type="button" data-manual="选文件夹">选择文件夹</button>
+              </div>
+              <p class="manual-note" id="manualNote">手动选中的文件会直接使用，不再自动扫描。</p>
+            </div>
+          </div>
+          <div class="bottom">
+            <button class="btn btn-primary" type="button" data-goto="align">用这一条继续</button>
+          </div>
+        </section>
+
+        <!-- ============ 对齐 ============ -->
+        <section class="view" data-view="align" hidden>
+          <div class="appbar">
+            <button class="icon-btn" type="button" aria-label="返回选视频" data-goto="prepare">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+            </button>
+            <h2>波形对齐</h2>
+          </div>
+          <div class="stepbar" aria-label="步骤 2 / 3">
+            <span class="step done"><span class="step-dot">1</span>视频</span>
+            <span class="step-line"></span>
+            <span class="step active"><span class="step-dot">2</span>对齐</span>
+            <span class="step-line"></span>
+            <span class="step"><span class="step-dot">3</span>完成</span>
+          </div>
+          <div class="scroll">
+            <div class="align-status">
+              <span class="dot"></span>
+              <span>对齐完成 · 置信度 <strong>96%</strong></span>
+              <span class="mono" style="margin-left: auto; color: var(--accent); font-weight: 600;" id="offsetTop">+1.250 s</span>
+            </div>
+
+            <div class="card wave-card">
+              <div class="wave-head">
+                <span class="wave-title">拖动波形可前后微调</span>
+                <button class="mini-btn accent" type="button" id="playBtn" aria-label="播放试听">
+                  <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <button class="mini-btn" type="button" id="restartBtn" aria-label="从头播放">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>
+                </button>
+                <button class="mini-btn" type="button" id="fullscreenBtn" aria-label="横屏全屏">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
+                </button>
+              </div>
+
+              <div class="track-row" role="group" aria-label="试听音轨">
+                <button class="track-btn" type="button" data-track="original">原声</button>
+                <button class="track-btn" type="button" data-track="mic">内录</button>
+                <button class="track-btn active" type="button" data-track="mix">合成</button>
+              </div>
+
+              <div class="wave-wrap" id="waveWrap">
+                <canvas id="waveCanvas" aria-label="原声与内录波形，可左右拖动调整偏移"></canvas>
+                <span class="wave-label ref">原声</span>
+                <span class="wave-label int">内录</span>
+                <span class="wave-offset" id="offsetLabel">+1.250s</span>
+              </div>
+
+              <div class="wave-foot">
+                <span class="time" id="timeLabel">00:00 / 00:12</span>
+                <span class="progress"><i id="playProgress"></i></span>
+                <span class="time" id="trackLabel">合成</span>
+              </div>
+
+              <div class="preview-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
+                <span>合成前先试听这 12 秒：切换原声 / 内录 / 合成，确认对齐后再生成。</span>
+              </div>
+
+              <div class="summary-line">
+                <span>内录：</span>
+                <span class="mono">DJI_20261219_142148.wav</span>
+                <span>· 裁掉 +1.250 s</span>
+              </div>
+
+              <button class="advanced-toggle" type="button" id="advancedToggle" aria-expanded="false" aria-controls="advancedPanel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                高级调整
+              </button>
+              <div class="advanced-panel" id="advancedPanel" hidden>
+                <p class="field-label">毫秒精调（正数表示内录晚开始）</p>
+                <div class="ms-row">
+                  <input class="ms-input" id="offsetInput" type="number" step="10" value="1250" inputmode="numeric" aria-label="偏移毫秒" />
+                  <span class="ms-unit">ms</span>
+                </div>
+                <div class="slider-row">
+                  <label for="refVol">原声音量</label>
+                  <input id="refVol" type="range" min="0" max="2" step="0.05" value="1" />
+                  <span class="slider-val" id="refVolVal">100%</span>
+                </div>
+                <div class="slider-row">
+                  <label for="micVol">内录音量</label>
+                  <input id="micVol" type="range" min="0" max="2" step="0.05" value="1" />
+                  <span class="slider-val" id="micVolVal">100%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="bottom">
+            <button class="btn btn-primary" type="button" id="exportBtn">生成新视频</button>
+          </div>
+
+          <div class="landscape" id="landscape" hidden>
+            <div class="landscape-head">
+              <strong>横屏预览</strong>
+              <button class="mini-btn" type="button" id="landscapeExit" aria-label="退出横屏">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+              </button>
+            </div>
+            <div class="landscape-grid">
+              <div class="landscape-video">视频画面（示意）</div>
+              <div class="landscape-wave">
+                <canvas id="landscapeCanvas" aria-label="横屏波形示意"></canvas>
+                <p class="landscape-tip">返回键先退出横屏，不会回到上一步</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ 完成 ============ -->
+        <section class="view" data-view="done" hidden>
+          <div class="appbar">
+            <button class="icon-btn" type="button" aria-label="返回首页" data-goto="home">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+            </button>
+            <h2>完成</h2>
+          </div>
+          <div class="stepbar" aria-label="步骤 3 / 3">
+            <span class="step done"><span class="step-dot">1</span>视频</span>
+            <span class="step-line"></span>
+            <span class="step done"><span class="step-dot">2</span>对齐</span>
+            <span class="step-line"></span>
+            <span class="step active"><span class="step-dot">3</span>完成</span>
+          </div>
+          <div class="scroll">
+            <div class="card done-card">
+              <div class="done-mark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
+              </div>
+              <h2 class="done-title">新视频已生成</h2>
+              <p class="done-sub">声音来自发射端内录，画面还是原来那一帧没动。</p>
+              <div class="thumb">
+                <span class="play">
+                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
+                </span>
+                <span class="duration mono">02:14</span>
+              </div>
+              <div class="file-line">
+                <span>MixVA_VID_20261219_1420.mp4</span>
+                <span>48.2 MB</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <p class="field-label" style="margin-bottom: 10px;">给这条视频加标签</p>
+              <div class="tag-grid" style="margin-bottom: 12px;">
+                <button class="tag on" type="button" data-tag>咖啡馆</button>
+                <button class="tag" type="button" data-tag>B-roll</button>
+                <button class="tag" type="button" data-tag>待剪辑</button>
+              </div>
+              <div class="manual-row">
+                <input class="ms-input" type="text" placeholder="新标签名称" aria-label="新标签名称" style="flex: 1; font-family: var(--font-body);" />
+                <button class="btn btn-secondary" type="button" style="width: auto; min-width: 64px; font-size: 12px;" data-add-tag>添加</button>
+              </div>
+            </div>
+
+            <div class="saved-banner" id="savedBanner" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
+              <span>本地副本已清理，相册里只保留这一份</span>
+            </div>
+
+            <button class="text-link" type="button" data-goto="prepare">再合成一条</button>
+          </div>
+          <div class="bottom">
+            <div class="btn-row">
+              <button class="btn btn-primary" type="button" id="saveBtn">保存到相册</button>
+              <button class="btn btn-secondary" type="button" id="shareBtn">分享</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="android-nav-bar" aria-hidden="true"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- 清除记录确认 -->
+    <div class="modal" id="dlg-clear" hidden role="dialog" aria-modal="true" aria-labelledby="dlg-clear-title">
+      <div class="modal-backdrop" data-close-dialog></div>
+      <div class="modal-card">
+        <h3 id="dlg-clear-title">清除合成记录</h3>
+        <p>勾选要清除的记录。相册里已保存的成片不受影响。</p>
+        <div class="clear-list" id="clearList"></div>
+        <label class="select-all">
+          <input type="checkbox" id="clearAll" />
+          全选（也可逐条勾选）
+        </label>
+        <div class="btn-row">
+          <button class="btn btn-secondary" type="button" data-close-dialog>取消</button>
+          <button class="btn btn-primary" type="button" data-action="clear-selected" id="clearSelectedBtn" disabled>清除所选</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 播放生成后的视频 -->
+    <div class="modal" id="dlg-player" hidden role="dialog" aria-modal="true" aria-labelledby="dlg-player-title">
+      <div class="modal-backdrop" data-close-dialog></div>
+      <div class="modal-card player-card">
+        <h3 id="dlg-player-title">播放成片</h3>
+        <p id="playerSource">已保存到相册 · 正在播放相册成片</p>
+        <div class="player-screen">
+          <div class="player-frame"></div>
+          <button class="player-play" type="button" id="playerPlay" aria-label="播放或暂停">
+            <svg id="playerPlayIcon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <span class="player-time mono" id="playerTime">00:00 / 02:14</span>
+        </div>
+        <div class="progress" style="margin-bottom: 14px;"><i id="playerProgress"></i></div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" type="button" data-close-dialog>关闭</button>
+          <button class="btn btn-primary" type="button" id="playerShare">分享</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var currentView = "home";
+
+        function showView(name) {
+          var target = document.querySelector('[data-view="' + name + '"]');
+          if (!target) return;
+          document.querySelectorAll('.view').forEach(function (v) { v.hidden = true; });
+          target.hidden = false;
+          currentView = name;
+          document.querySelectorAll('.preview-nav [data-view-link]').forEach(function (l) {
+            l.classList.toggle('active', l.dataset.viewLink === name);
+          });
+          var scroller = target.querySelector('.scroll');
+          if (scroller) scroller.scrollTop = 0;
+          if (name !== 'align') {
+            stopPlayback();
+            exitLandscape();
+          }
+          if (name === 'align') {
+            requestAnimationFrame(drawWave);
+          }
+        }
+
+        document.querySelectorAll('[data-view-link]').forEach(function (link) {
+          link.addEventListener('click', function (e) {
+            e.preventDefault();
+            showView(link.dataset.viewLink);
+          });
+        });
+
+        document.querySelectorAll('[data-goto]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            showView(btn.dataset.goto);
+          });
+        });
+
+        /* ---------- 提示 ---------- */
+        var toastEl = document.getElementById('toast');
+        var toastTimer;
+        function toast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+        }
+
+        /* ---------- 首页 ---------- */
+        var recordsToggle = document.getElementById('recordsToggle');
+        var recordsWrap = document.getElementById('recordsWrap');
+        recordsToggle.addEventListener('click', function () {
+          var open = recordsToggle.getAttribute('aria-expanded') === 'true';
+          recordsToggle.setAttribute('aria-expanded', String(!open));
+          recordsToggle.classList.toggle('open', !open);
+          recordsWrap.hidden = open;
+        });
+
+        document.querySelectorAll('[data-toggle-record]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var card = btn.closest('.record');
+            if (!card) return;
+            var open = card.classList.toggle('open');
+            btn.setAttribute('aria-expanded', String(open));
+          });
+        });
+
+        document.querySelectorAll('[data-tag]').forEach(function (tag) {
+          tag.addEventListener('click', function (event) {
+            event.stopPropagation();
+            tag.classList.toggle('on');
+          });
+        });
+
+        var addTagBtn = document.querySelector('[data-add-tag]');
+        if (addTagBtn) {
+          addTagBtn.addEventListener('click', function () {
+            var input = addTagBtn.parentElement.querySelector('input');
+            var value = input.value.trim();
+            if (!value) { toast('先输入一个标签名'); return; }
+            var grid = addTagBtn.closest('.card').querySelector('.tag-grid');
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'tag on';
+            chip.setAttribute('data-tag', '');
+            chip.textContent = value;
+            grid.appendChild(chip);
+            input.value = '';
+            toast('已添加标签「' + value + '」');
+          });
+        }
+
+        /* ---------- 清除记录 ---------- */
+        function currentRecords() {
+          return Array.prototype.slice.call(document.querySelectorAll('#recordList [data-record-id]')).map(function (el) {
+            return {
+              id: el.dataset.recordId,
+              name: el.querySelector('.record-name').textContent,
+              sub: el.querySelector('.record-sub').textContent
+            };
+          });
+        }
+
+        function updateClearState() {
+          var boxes = Array.prototype.slice.call(document.querySelectorAll('#clearList input[type="checkbox"]'));
+          var checked = boxes.filter(function (b) { return b.checked; });
+          var all = document.getElementById('clearAll');
+          all.checked = boxes.length > 0 && checked.length === boxes.length;
+          all.indeterminate = checked.length > 0 && checked.length < boxes.length;
+          var btn = document.getElementById('clearSelectedBtn');
+          btn.disabled = checked.length === 0;
+          btn.textContent = checked.length ? '清除所选 (' + checked.length + ')' : '清除所选';
+        }
+
+        function buildClearList() {
+          var list = document.getElementById('clearList');
+          var records = currentRecords();
+          list.innerHTML = '';
+          if (!records.length) {
+            var empty = document.createElement('div');
+            empty.className = 'clear-item';
+            var emptyText = document.createElement('span');
+            emptyText.className = 'clear-sub';
+            emptyText.textContent = '没有可清除的记录';
+            empty.appendChild(emptyText);
+            list.appendChild(empty);
+            updateClearState();
+            return;
+          }
+          records.forEach(function (item) {
+            var row = document.createElement('label');
+            row.className = 'clear-item';
+            var box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = item.id;
+            box.addEventListener('change', updateClearState);
+            var main = document.createElement('span');
+            main.className = 'clear-main';
+            var name = document.createElement('span');
+            name.className = 'clear-name';
+            name.textContent = item.name;
+            var sub = document.createElement('span');
+            sub.className = 'clear-sub';
+            sub.textContent = item.sub;
+            main.appendChild(name);
+            main.appendChild(sub);
+            row.appendChild(box);
+            row.appendChild(main);
+            list.appendChild(row);
+          });
+          updateClearState();
+        }
+
+        function syncRecordState() {
+          var remaining = currentRecords().length;
+          document.getElementById('recordCount').textContent = remaining + ' 条';
+          document.getElementById('clearBtn').hidden = remaining === 0;
+          var wrap = document.getElementById('recordsWrap');
+          var toggle = document.getElementById('recordsToggle');
+          if (remaining === 0) {
+            document.getElementById('emptyState').hidden = false;
+            wrap.hidden = false;
+            toggle.setAttribute('aria-expanded', 'true');
+            toggle.classList.add('open');
+          } else {
+            document.getElementById('emptyState').hidden = true;
+          }
+        }
+
+        document.getElementById('clearAll').addEventListener('change', function (e) {
+          document.querySelectorAll('#clearList input[type="checkbox"]').forEach(function (box) {
+            box.checked = e.target.checked;
+          });
+          updateClearState();
+        });
+
+        document.querySelectorAll('[data-open-dialog]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.dataset.openDialog;
+            var dlg = document.getElementById('dlg-' + id);
+            if (!dlg) return;
+            if (id === 'clear') buildClearList();
+            dlg.hidden = false;
+          });
+        });
+        document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var modal = btn.closest('.modal');
+            if (modal && modal.id === 'dlg-player') pausePlayer();
+            if (modal) modal.hidden = true;
+          });
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            var open = document.querySelector('.modal:not([hidden])');
+            if (open) {
+              if (open.id === 'dlg-player') pausePlayer();
+              open.hidden = true;
+            }
+            exitLandscape();
+          }
+        });
+
+        document.getElementById('clearSelectedBtn').addEventListener('click', function () {
+          var checked = Array.prototype.slice.call(document.querySelectorAll('#clearList input[type="checkbox"]:checked'));
+          var ids = checked.map(function (b) { return b.value; });
+          ids.forEach(function (id) {
+            var el = document.querySelector('#recordList [data-record-id="' + id + '"]');
+            if (el) el.remove();
+          });
+          document.getElementById('dlg-clear').hidden = true;
+          syncRecordState();
+
+        /* ---------- 播放生成后的视频 ---------- */
+        var playerModal = document.getElementById('dlg-player');
+        var playerTitle = document.getElementById('dlg-player-title');
+        var playerSource = document.getElementById('playerSource');
+        var playerProgressEl = document.getElementById('playerProgress');
+        var playerTimeEl = document.getElementById('playerTime');
+        var playerPlayIcon = document.getElementById('playerPlayIcon');
+        var playerDur = 134;
+        var playerPct = 0;
+        var playerTimer = null;
+        var playerPlaying = false;
+
+        function playerClock(sec) {
+          var total = Math.floor(sec);
+          var mm = String(Math.floor(total / 60)).padStart(2, '0');
+          var ss = String(total % 60).padStart(2, '0');
+          return mm + ':' + ss;
+        }
+
+        function renderPlayer() {
+          playerProgressEl.style.width = playerPct + '%';
+          playerTimeEl.textContent = playerClock((playerPct / 100) * playerDur) + ' / ' + playerClock(playerDur);
+        }
+
+        function setPlayerIcon(isPlaying) {
+          playerPlaying = isPlaying;
+          playerPlayIcon.innerHTML = isPlaying
+            ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
+            : '<path d="M8 5v14l11-7z"/>';
+          document.getElementById('playerPlay').setAttribute('aria-label', isPlaying ? '暂停' : '播放');
+        }
+
+        function startPlayer() {
+          if (playerPct >= 100) playerPct = 0;
+          clearInterval(playerTimer);
+          setPlayerIcon(true);
+          playerTimer = setInterval(function () {
+            playerPct = Math.min(100, playerPct + 0.9);
+            renderPlayer();
+            if (playerPct >= 100) {
+              clearInterval(playerTimer);
+              setPlayerIcon(false);
+            }
+          }, 120);
+        }
+
+        function pausePlayer() {
+          clearInterval(playerTimer);
+          setPlayerIcon(false);
+        }
+
+        function openPlayer(id) {
+          var card = document.querySelector('[data-record-id="' + id + '"]');
+          if (!card) return;
+          var name = card.querySelector('.record-name').textContent;
+          var status = card.querySelector('.record-status').textContent;
+          var saved = status.indexOf('已保存') >= 0;
+          playerTitle.textContent = '播放成片';
+          playerSource.textContent = (saved ? '已保存到相册 · ' : '本地副本 · ') + name;
+          playerPct = 0;
+          renderPlayer();
+          playerModal.hidden = false;
+          startPlayer();
+        }
+
+        document.querySelectorAll('[data-open-video]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            openPlayer(btn.dataset.openVideo);
+          });
+        });
+
+        document.getElementById('playerPlay').addEventListener('click', function () {
+          if (playerPlaying) pausePlayer(); else startPlayer();
+        });
+
+        document.getElementById('playerShare').addEventListener('click', function () {
+          toast('已打开系统分享面板（示意）');
+        });
+          toast('已清除 ' + ids.length + ' 条记录，相册成片不受影响');
+        });
+
+        syncRecordState();
+
+        /* ---------- 选视频 ---------- */
+        document.querySelectorAll('[data-candidate]').forEach(function (row) {
+          row.addEventListener('click', function () {
+            document.querySelectorAll('[data-candidate]').forEach(function (r) { r.classList.remove('picked'); });
+            row.classList.add('picked');
+          });
+        });
+
+        var manualToggle = document.getElementById('manualToggle');
+        var manualPanel = document.getElementById('manualPanel');
+        if (manualToggle) {
+          manualToggle.addEventListener('click', function () {
+            var open = manualToggle.getAttribute('aria-expanded') === 'true';
+            manualToggle.setAttribute('aria-expanded', String(!open));
+            manualToggle.classList.toggle('open', !open);
+            manualPanel.hidden = open;
+          });
+        }
+
+        document.querySelectorAll('[data-manual]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var note = document.getElementById('manualNote');
+            note.textContent = btn.dataset.manual === '选文件'
+              ? '已选文件：DJI_20261219_142148.wav（示意）'
+              : '已选文件夹：DJI Mic / 2026-12-19（示意）';
+            note.classList.add('hint-strong');
+            toast(btn.dataset.manual === '选文件' ? '已选择 1 条内录' : '已选择内录文件夹');
+          });
+        });
+
+        /* ---------- 对齐 ---------- */
+        var canvas = document.getElementById('waveCanvas');
+        var ctx = canvas.getContext('2d');
+        var landscapeCanvas = document.getElementById('landscapeCanvas');
+        var lctx = landscapeCanvas.getContext('2d');
+
+        var offsetMs = 1250;
+        var refVol = 1;
+        var micVol = 1;
+        var track = 'mix';
+        var playPos = 0;
+        var playing = false;
+        var rafId = null;
+        var lastTick = 0;
+        var duration = 12000;
+
+        function cssVar(name) {
+          return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+
+        function ampAt(i, seed) {
+          var v = Math.sin(i * 0.41 + seed) * 0.52 + Math.sin(i * 1.73 + seed * 2.1) * 0.3 + Math.sin(i * 4.13 + seed * 0.7) * 0.18;
+          return Math.min(1, Math.abs(v));
+        }
+
+        function drawSeries(c, w, h, mid, color, alpha, seed, gain, shiftPx) {
+          c.globalAlpha = alpha;
+          c.strokeStyle = color;
+          c.lineWidth = 1.4;
+          c.lineCap = 'round';
+          c.beginPath();
+          for (var x = 0; x <= w; x += 2) {
+            var local = (x - shiftPx) / w;
+            if (local < 0 || local > 1) continue;
+            var env = Math.sin(Math.PI * Math.min(1, Math.max(0, local)));
+            var a = ampAt(x + seed * 13, seed) * (h * 0.19) * gain * (0.55 + env * 0.45);
+            c.moveTo(x, mid - a);
+            c.lineTo(x, mid + a);
+          }
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+
+        function drawWaveTo(c, w, h) {
+          if (!w || !h) return;
+          c.clearRect(0, 0, w, h);
+          var accent = cssVar('--accent');
+          var refColor = cssVar('--wave-ref');
+          var line = cssVar('--border');
+          var playColor = cssVar('--danger');
+
+          c.strokeStyle = line;
+          c.globalAlpha = 0.65;
+          c.lineWidth = 1;
+          for (var i = 0; i <= 20; i++) {
+            var gx = (w * i) / 20;
+            c.beginPath();
+            c.moveTo(gx, 0);
+            c.lineTo(gx, h);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+          c.strokeStyle = line;
+          c.beginPath();
+          c.moveTo(0, h * 0.28);
+          c.lineTo(w, h * 0.28);
+          c.moveTo(0, h * 0.72);
+          c.lineTo(w, h * 0.72);
+          c.stroke();
+
+          var shiftPx = (offsetMs / 5000) * w;
+          var refAlpha = track === 'mic' ? 0.18 : 1;
+          var micAlpha = track === 'original' ? 0.18 : 1;
+          if (track === 'mix') { refAlpha = 0.55; micAlpha = 1; }
+
+          drawSeries(c, w, h, h * 0.28, refColor, refAlpha, 1, refVol, 0);
+          drawSeries(c, w, h, h * 0.72, accent, micAlpha, 3, micVol, shiftPx);
+
+          if (playPos > 0) {
+            var px = (playPos / duration) * w;
+            c.strokeStyle = playColor;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(px, 0);
+            c.lineTo(px, h);
+            c.stroke();
+          }
+        }
+
+        function drawWave() {
+          var dpr = window.devicePixelRatio || 1;
+          var w = canvas.clientWidth;
+          var h = canvas.clientHeight;
+
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawWaveTo(ctx, w, h);
+
+          if (!landscapeCanvas.closest('.landscape').hidden) {
+            var lw = landscapeCanvas.clientWidth;
+            var lh = landscapeCanvas.clientHeight;
+            landscapeCanvas.width = Math.round(lw * dpr);
+            landscapeCanvas.height = Math.round(lh * dpr);
+            lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWaveTo(lctx, lw, lh);
+          }
+        }
+
+        function fmtOffset(ms) {
+          var sign = ms < 0 ? '-' : '+';
+          var abs = Math.abs(ms);
+          return sign + (abs / 1000).toFixed(3) + ' s';
+        }
+
+        function syncOffset(ms) {
+          offsetMs = Math.max(-3000, Math.min(3000, Math.round(ms)));
+          var text = fmtOffset(offsetMs);
+          document.getElementById('offsetLabel').textContent = text.replace(' ', '');
+          document.getElementById('offsetTop').textContent = text;
+          var input = document.getElementById('offsetInput');
+          if (input && document.activeElement !== input) input.value = String(offsetMs);
+          drawWave();
+        }
+
+        function syncTime() {
+          var total = Math.floor(playPos / 1000);
+          var mm = String(Math.floor(total / 60)).padStart(2, '0');
+          var ss = String(total % 60).padStart(2, '0');
+          document.getElementById('timeLabel').textContent = mm + ':' + ss + ' / 00:12';
+          document.getElementById('playProgress').style.width = ((playPos / duration) * 100) + '%';
+        }
+
+        function tick(now) {
+          if (!playing) return;
+          if (!lastTick) lastTick = now;
+          playPos += now - lastTick;
+          lastTick = now;
+          if (playPos >= duration) {
+            playPos = duration;
+            playing = false;
+            setPlayIcon(false);
+          }
+          syncTime();
+          drawWave();
+          if (playing) rafId = requestAnimationFrame(tick);
+        }
+
+        function setPlayIcon(isPlaying) {
+          document.getElementById('playIcon').innerHTML = isPlaying
+            ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
+            : '<path d="M8 5v14l11-7z"/>';
+          document.getElementById('playBtn').setAttribute('aria-label', isPlaying ? '暂停试听' : '播放试听');
+        }
+
+        function startPlayback() {
+          if (playing) return;
+          if (playPos >= duration) playPos = 0;
+          playing = true;
+          lastTick = 0;
+          setPlayIcon(true);
+          rafId = requestAnimationFrame(tick);
+        }
+
+        function stopPlayback() {
+          playing = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = null;
+          lastTick = 0;
+          setPlayIcon(false);
+        }
+
+        document.getElementById('playBtn').addEventListener('click', function () {
+          if (playing) stopPlayback(); else startPlayback();
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', function () {
+          stopPlayback();
+          playPos = 0;
+          syncTime();
+          drawWave();
+          startPlayback();
+        });
+
+        document.querySelectorAll('[data-track]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-track]').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            track = btn.dataset.track;
+            document.getElementById('trackLabel').textContent = btn.textContent;
+            drawWave();
+            toast('正在试听：' + btn.textContent);
+          });
+        });
+
+        var wrap = document.getElementById('waveWrap');
+        var dragging = false;
+        var dragStartX = 0;
+        var dragStartOffset = 0;
+
+        wrap.addEventListener('pointerdown', function (e) {
+          dragging = true;
+          dragStartX = e.clientX;
+          dragStartOffset = offsetMs;
+          wrap.setPointerCapture(e.pointerId);
+        });
+        wrap.addEventListener('pointermove', function (e) {
+          if (!dragging) return;
+          var deltaPx = e.clientX - dragStartX;
+          var w = canvas.clientWidth || 1;
+          syncOffset(dragStartOffset + (deltaPx / w) * 5000);
+        });
+        wrap.addEventListener('pointerup', function (e) {
+          dragging = false;
+          if (wrap.hasPointerCapture(e.pointerId)) wrap.releasePointerCapture(e.pointerId);
+        });
+        wrap.addEventListener('pointercancel', function () { dragging = false; });
+
+        var advancedToggle = document.getElementById('advancedToggle');
+        var advancedPanel = document.getElementById('advancedPanel');
+        advancedToggle.addEventListener('click', function () {
+          var open = advancedToggle.getAttribute('aria-expanded') === 'true';
+          advancedToggle.setAttribute('aria-expanded', String(!open));
+          advancedToggle.classList.toggle('open', !open);
+          advancedPanel.hidden = open;
+        });
+
+        document.getElementById('offsetInput').addEventListener('input', function (e) {
+          var value = parseInt(e.target.value, 10);
+          if (!isNaN(value)) syncOffset(value);
+        });
+
+        document.getElementById('refVol').addEventListener('input', function (e) {
+          refVol = parseFloat(e.target.value);
+          document.getElementById('refVolVal').textContent = Math.round(refVol * 100) + '%';
+          drawWave();
+        });
+
+        document.getElementById('micVol').addEventListener('input', function (e) {
+          micVol = parseFloat(e.target.value);
+          document.getElementById('micVolVal').textContent = Math.round(micVol * 100) + '%';
+          drawWave();
+        });
+
+        /* ---------- 横屏 ---------- */
+        var landscape = document.getElementById('landscape');
+        document.getElementById('fullscreenBtn').addEventListener('click', function () {
+          landscape.hidden = false;
+          requestAnimationFrame(function () {
+            drawWave();
+          });
+        });
+        function exitLandscape() {
+          if (landscape && !landscape.hidden) landscape.hidden = true;
+        }
+        document.getElementById('landscapeExit').addEventListener('click', function () {
+          exitLandscape();
+          toast('已退出横屏，仍停留在对齐页');
+        });
+
+        /* ---------- 生成 ---------- */
+        var exportBtn = document.getElementById('exportBtn');
+        var exporting = false;
+        exportBtn.addEventListener('click', function () {
+          if (exporting) return;
+          exporting = true;
+          stopPlayback();
+          exportBtn.disabled = true;
+          var pct = 0;
+          exportBtn.textContent = '正在写入内录音轨 · 0%';
+          var timer = setInterval(function () {
+            pct = Math.min(100, pct + Math.ceil(Math.random() * 12));
+            exportBtn.textContent = pct < 100
+              ? (pct < 12 ? '正在复制视频流 · ' : '正在写入内录音轨 · ') + pct + '%'
+              : '生成完成';
+            if (pct >= 100) {
+              clearInterval(timer);
+              setTimeout(function () {
+                exporting = false;
+                exportBtn.disabled = false;
+                exportBtn.textContent = '生成新视频';
+                showView('done');
+                toast('新视频已生成，可保存到相册');
+              }, 450);
+            }
+          }, 240);
+        });
+
+        /* ---------- 完成 ---------- */
+        var saveBtn = document.getElementById('saveBtn');
+        saveBtn.addEventListener('click', function () {
+          if (saveBtn.disabled) return;
+          saveBtn.disabled = true;
+          saveBtn.textContent = '保存中…';
+          setTimeout(function () {
+            saveBtn.textContent = '已保存到相册';
+            document.getElementById('savedBanner').hidden = false;
+            toast('已保存到相册，本地副本已清理');
+          }, 900);
+        });
+
+        document.getElementById('shareBtn').addEventListener('click', function () {
+          toast('已打开系统分享面板（示意）');
+        });
+
+        /* ---------- 初始化 ---------- */
+        window.addEventListener('resize', drawWave);
+        syncOffset(offsetMs);
+        syncTime();
+        requestAnimationFrame(drawWave);
+      })();
+    </script>
+  </body>
+</html>

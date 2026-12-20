@@ -4,10 +4,15 @@ import kotlin.math.abs
 import java.util.Locale
 
 object ExportCommand {
-    fun fileName(videoBase: String, offsetMs: Int): String {
-        val sign = if (offsetMs < 0) "n" else "p"
-        return "${videoBase}_mic_$sign${abs(offsetMs)}ms.mp4"
-    }
+    const val NAME_PREFIX = "MixVA_"
+    private val OFFSET_SUFFIX = Regex("_mic_[pn]\\d+ms$")
+
+    fun baseName(fileName: String): String =
+        fileName.removeSuffix(".mp4")
+            .removePrefix(NAME_PREFIX)
+            .replace(OFFSET_SUFFIX, "")
+
+    fun fileName(videoBase: String): String = "$NAME_PREFIX$videoBase.mp4"
 
     fun build(video: String, mic: String, offsetMs: Int, durationMs: Long, out: String): List<String> {
         val seconds = String.format(Locale.US, "%.3f", durationMs / 1000.0)

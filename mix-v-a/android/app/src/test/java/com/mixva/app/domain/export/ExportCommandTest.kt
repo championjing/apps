@@ -26,10 +26,15 @@ class ExportCommandTest {
         assertEquals("apad", c[c.indexOf("-af") + 1])
     }
 
-    @Test fun `file name encodes sign and abs offset`() {
-        assertEquals("VID_1_mic_p0ms.mp4", ExportCommand.fileName("VID_1", 0))
-        assertEquals("VID_1_mic_p12486ms.mp4", ExportCommand.fileName("VID_1", 12486))
-        assertEquals("VID_1_mic_n800ms.mp4", ExportCommand.fileName("VID_1", -800))
+    @Test fun `file name prefixes original name`() {
+        assertEquals("MixVA_VID_1.mp4", ExportCommand.fileName("VID_1"))
+    }
+
+    @Test fun `base name strips prefix and legacy offset suffix`() {
+        assertEquals("VID_1", ExportCommand.baseName("VID_1.mp4"))
+        assertEquals("VID_1", ExportCommand.baseName("MixVA_VID_1.mp4"))
+        assertEquals("VID_1", ExportCommand.baseName("VID_1_mic_p12486ms.mp4"))
+        assertEquals("VID_1", ExportCommand.baseName("MixVA_VID_1_mic_n800ms.mp4"))
     }
 
     @Test fun `command string quotes args with spaces`() {

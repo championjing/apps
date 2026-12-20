@@ -10,6 +10,9 @@ interface RecordDao {
     @Update suspend fun update(r: RecordEntity)
     @Query("SELECT * FROM records WHERE id=:id") suspend fun byId(id: Long): RecordEntity?
     @Query("SELECT * FROM records ORDER BY created_at DESC") fun observeAll(): Flow<List<RecordEntity>>
+    @Query("SELECT * FROM records") suspend fun all(): List<RecordEntity>
+    @Query("SELECT * FROM records WHERE id IN (:ids)") suspend fun byIds(ids: List<Long>): List<RecordEntity>
+    @Query("DELETE FROM records") suspend fun deleteAll()
     @Query("UPDATE records SET save_state='saving' WHERE id=:id AND save_state='pending'") suspend fun claimSave(id: Long): Int
     @Query("UPDATE records SET save_state=:state WHERE id=:id") suspend fun setSaveState(id: Long, state: String)
     @Query("UPDATE records SET export_state=:state WHERE id=:id") suspend fun setExportState(id: Long, state: String)

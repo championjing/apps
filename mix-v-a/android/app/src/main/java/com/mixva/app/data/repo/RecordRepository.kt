@@ -38,6 +38,25 @@ class RecordRepository(
     suspend fun clearDeletion(id: Long) = deletions.delete(id)
 
     fun observeAll(): kotlinx.coroutines.flow.Flow<List<RecordEntity>> = records.observeAll()
+
+    /** 清空首页全部合成记录，返回需要删除的私有副本路径，由调用方删除文件。 */
+    suspend fun clearAllRecords(): List<String> {
+        val rows = records.all()
+        if (rows.isEmpty()) return emptyList()
+        deletions.deleteForRecords(rows.map { it.id })
+        records.deleteAll()
+        return rows.mapNotNull { it.localUri }
+    }
+
+    /** 删除指定记录，返回需要删除的私有副本路径，由调用方删除文件。 */
+    suspend fun deleteRecords(ids: Set<Long>): List<String> {
+        if (ids.isEmpty()) return emptyList()
+        val rows = records.byIds(ids.toList())
+        if (rows.isEmpty()) return emptyList()
+        deletions.deleteForRecords(rows.map { it.id })
+        records.deleteByIds(rows.map { it.id })
+        return rows.mapNotNull { it.localUri }
+    }
     suspend fun setExportProgress(id: Long, p: Int) = records.setExportProgress(id, p)
     suspend fun markExported(id: Long, path: String) = records.markExported(id, path)
     suspend fun incExportAttempts(id: Long) = records.incExportAttempts(id)

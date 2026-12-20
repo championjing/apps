@@ -27,7 +27,7 @@ class ExportUseCaseTest {
         val media = FakeMedia()
         val out = ExportUseCase(media, "/out").export(input(12486)) {}
         assertTrue(out is ExportOutcome.Exported)
-        assertEquals("/out/VID_1_mic_p12486ms.mp4", (out as ExportOutcome.Exported).path)
+        assertEquals("/out/MixVA_VID_1.mp4", (out as ExportOutcome.Exported).path)
         assertEquals("adelay=12486:all=1,apad", media.commands.single().let { it[it.indexOf("-af") + 1] })
     }
 

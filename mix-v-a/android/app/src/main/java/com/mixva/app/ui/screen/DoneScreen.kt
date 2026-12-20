@@ -1,17 +1,12 @@
 package com.mixva.app.ui.screen
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +17,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,15 +26,17 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import com.mixva.app.MixVaApp
 import com.mixva.app.data.db.entity.RecordEntity
+import com.mixva.app.ui.component.TagEditor
 import com.mixva.app.ui.design.*
 import com.mixva.app.ui.theme.M
+import com.mixva.app.ui.util.openVideo
+import com.mixva.app.ui.util.shareVideo
 import com.mixva.app.worker.SaveWorker
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as MixVaApp
@@ -70,7 +66,7 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
     val fileName = record?.localUri?.substringAfterLast('/') ?: record?.fileName ?: ""
 
     MixScreen(
-        title = "完成", step = 5, onBack = onHome,
+        title = "完成", step = 3, onBack = onHome,
         bottom = {
             BarRow {
                 MixButton(
@@ -86,7 +82,7 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
                     saveRequested = true
                 }
                 MixButton("分享", primary = false, modifier = Modifier.weight(1f)) {
-                    share(ctx, record)
+                    shareVideo(ctx, record)
                 }
             }
         }
@@ -105,7 +101,14 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
                     color = M.Muted, fontSize = 12.5.sp, textAlign = TextAlign.Center, lineHeight = 22.sp
                 )
                 Spacer(Modifier.height(18.dp))
-                FramePreview(record?.durationMs ?: 0)
+                DoneVideoPreview(
+                    durationMs = record?.durationMs ?: 0,
+                    source = record?.localUri ?: record?.albumUri,
+                    onPlay = {
+                        val src = record?.localUri ?: record?.albumUri
+                        if (src != null) openVideo(ctx, src)
+                    }
+                )
                 Spacer(Modifier.height(14.dp))
                 Text(
                     fileName, Modifier.fillMaxWidth(), color = M.Ink, fontSize = 12.5.sp,
@@ -123,29 +126,23 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
 
         MixCard {
             FieldLabel("给这条视频加标签")
-            FlowRow(
-                Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (allTags.isEmpty()) Text("还没有标签，先建一个", color = M.Muted, fontSize = 11.sp)
-                allTags.forEach { t ->
-                    TagChip(t, t in selected) {
-                        scope.launch {
-                            val tagId = app.container.tagRepository.getOrCreate(t, System.currentTimeMillis())
-                            if (t in selected) app.container.tagRepository.unlink(recordId, tagId)
-                            else app.container.tagRepository.link(recordId, tagId)
-                        }
+            TagEditor(
+                allTags = allTags,
+                selected = selected,
+                onToggle = { t ->
+                    scope.launch {
+                        app.container.tagRepository.toggle(
+                            recordId, t, t in selected, System.currentTimeMillis()
+                        )
                     }
-                }
-            }
-            DoneTagAdd { name ->
-                scope.launch {
-                    val tagId = app.container.tagRepository.getOrCreate(name.trim(), System.currentTimeMillis())
-                    app.container.tagRepository.link(recordId, tagId)
-                }
-            }
-            Hint("已有标签可以直接点选，也可以现场新建一个。", Modifier.padding(top = 12.dp))
+                },
+                onAdd = { name ->
+                    scope.launch {
+                        app.container.tagRepository.add(recordId, name, System.currentTimeMillis())
+                    }
+                },
+                hint = "已有标签可以直接点选，也可以现场新建一个。"
+            )
         }
 
         if (saved) {
@@ -166,33 +163,19 @@ fun DoneScreen(recordId: Long, onHome: () -> Unit, onAgain: () -> Unit) {
 }
 
 @Composable
-private fun FramePreview(durationMs: Long) {
+private fun DoneVideoPreview(durationMs: Long, source: String?, onPlay: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().height(172.dp).clip(RoundedCornerShape(M.Radius))
-            .background(Color(0xFFD8DCD6)).border(1.dp, M.Line, RoundedCornerShape(M.Radius))
+        Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(M.Radius))
+            .background(Color.Black).border(1.dp, M.Line, RoundedCornerShape(M.Radius))
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
-            drawRect(Color(0xFFC7CFCA), size = Size(w, h * 0.5f))
-            drawCircle(Color(0xFFEBE6D8), radius = w * 0.062f, center = Offset(w * 0.79f, h * 0.23f))
-            val far = Path().apply {
-                moveTo(0f, h * 0.56f); lineTo(w * 0.2f, h * 0.38f); lineTo(w * 0.37f, h * 0.56f)
-                lineTo(w * 0.55f, h * 0.34f); lineTo(w * 0.74f, h * 0.57f); lineTo(w, h * 0.42f)
-                lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(far, Color(0xFF9AA9A0))
-            val near = Path().apply {
-                moveTo(0f, h * 0.72f); lineTo(w * 0.27f, h * 0.60f); lineTo(w * 0.47f, h * 0.73f)
-                lineTo(w * 0.71f, h * 0.58f); lineTo(w, h * 0.74f); lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(near, Color(0xFF7D8F86))
-            drawRect(Color(0xFF5E6F67), topLeft = Offset(0f, h * 0.87f), size = Size(w, h * 0.13f))
-            val grass = Color(0xFF2C3B36).copy(alpha = 0.55f)
-            var x = w * 0.37f
-            while (x < w * 0.72f) {
-                drawLine(grass, Offset(x, h * 0.71f), Offset(x, h * 0.62f), 1.6.dp.toPx())
-                x += w * 0.045f
-            }
+        FrameArtwork(Modifier.fillMaxSize())
+        if (source != null) {
+            Box(
+                Modifier.align(Alignment.Center).size(58.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .clickable { onPlay() },
+                contentAlignment = Alignment.Center
+            ) { MixIcon(MixIconKind.Play, 24.dp, Color.White) }
         }
         Box(
             Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(5.dp))
@@ -204,44 +187,28 @@ private fun FramePreview(durationMs: Long) {
 }
 
 @Composable
-private fun DoneTagAdd(onAdd: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(M.Surface)
-                .border(1.dp, M.Line, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            BasicTextField(
-                value = text, onValueChange = { text = it }, singleLine = true,
-                textStyle = TextStyle(color = M.Ink, fontSize = 13.sp),
-                decorationBox = { inner ->
-                    Box {
-                        if (text.isEmpty()) Text("新标签名称", color = M.Muted, fontSize = 13.sp)
-                        inner()
-                    }
-                }
-            )
+private fun FrameArtwork(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        drawRect(Color(0xFFC7CFCA), size = Size(w, h * 0.5f))
+        drawCircle(Color(0xFFEBE6D8), radius = w * 0.062f, center = Offset(w * 0.79f, h * 0.23f))
+        val far = Path().apply {
+            moveTo(0f, h * 0.56f); lineTo(w * 0.2f, h * 0.38f); lineTo(w * 0.37f, h * 0.56f)
+            lineTo(w * 0.55f, h * 0.34f); lineTo(w * 0.74f, h * 0.57f); lineTo(w, h * 0.42f)
+            lineTo(w, h); lineTo(0f, h); close()
         }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).background(M.Accent)
-                .clickable { if (text.isNotBlank()) { onAdd(text); text = "" } }
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center
-        ) { Text("添加", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
-    }
-}
-
-private fun share(ctx: android.content.Context, record: RecordEntity?) {
-    record ?: return
-    val uri = record.albumUri ?: record.localUri ?: return
-    runCatching {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "video/mp4"
-            putExtra(Intent.EXTRA_STREAM, Uri.parse(uri))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        drawPath(far, Color(0xFF9AA9A0))
+        val near = Path().apply {
+            moveTo(0f, h * 0.72f); lineTo(w * 0.27f, h * 0.60f); lineTo(w * 0.47f, h * 0.73f)
+            lineTo(w * 0.71f, h * 0.58f); lineTo(w, h * 0.74f); lineTo(w, h); lineTo(0f, h); close()
         }
-        ctx.startActivity(Intent.createChooser(intent, "分享新视频"))
+        drawPath(near, Color(0xFF7D8F86))
+        drawRect(Color(0xFF5E6F67), topLeft = Offset(0f, h * 0.87f), size = Size(w, h * 0.13f))
+        val grass = Color(0xFF2C3B36).copy(alpha = 0.55f)
+        var x = w * 0.37f
+        while (x < w * 0.72f) {
+            drawLine(grass, Offset(x, h * 0.71f), Offset(x, h * 0.62f), 1.6.dp.toPx())
+            x += w * 0.045f
+        }
     }
 }

@@ -38,6 +38,22 @@ class AlignUseCaseTest {
         assertTrue("offset=${r.offsetMs}", abs(r.offsetMs - 115) <= 5)
     }
 
+    @Test fun `seed narrows search and finds nearby offset`() {
+        val sr = 16000
+        val ref = noise(sr * 2, 3)
+        val mic = ref.copyOfRange(6400, ref.size)
+        val r = use.align(ref, mic, sr, seedOffsetMs = 380, searchRadiusMs = 300)
+        assertTrue("offset=${r.offsetMs}", abs(r.offsetMs - 400) <= 5)
+    }
+
+    @Test fun `wrong seed falls back to full search`() {
+        val sr = 16000
+        val ref = noise(sr * 2, 3)
+        val mic = ref.copyOfRange(6400, ref.size)
+        val r = use.align(ref, mic, sr, seedOffsetMs = 30_000, searchRadiusMs = 300)
+        assertTrue("offset=${r.offsetMs}", abs(r.offsetMs - 400) <= 5)
+    }
+
     @Test fun `unrelated signals grade low`() {
         val sr = 16000
         val r = use.align(noise(sr, 1), noise(sr, 2), sr)
