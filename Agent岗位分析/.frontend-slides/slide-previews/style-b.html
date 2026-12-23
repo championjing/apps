@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style B · 终端金</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ============ THEME TOKENS (Style B · Terminal Ember) ============ */
+:root{
+  --stage-bg:#0d0a07; --slide-bg:#120d08;
+  --ink:#f4dfbe; --ink-soft:#b08a5e; --dim:#6f5636;
+  --amber:#ff9d3c; --amber-2:#ffcf5c; --glow:rgba(255,157,60,.45);
+  --font-mono:'Space Mono','Noto Sans SC',monospace;
+  --font-body:'Noto Sans SC',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+/* ============ PASTE OF viewport-base.css ============ */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+@media print{html,body{width:1920px;height:auto;overflow:visible;background:#fff}.deck-viewport{position:static;overflow:visible;background:#fff}.deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none}.slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always}.slide:last-child{break-after:auto}.deck-controls{display:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}}
+
+/* ============ SLIDE DESIGN ============ */
+.slide{background:
+  radial-gradient(ellipse at 78% 18%,rgba(255,157,60,.16),transparent 55%),
+  radial-gradient(ellipse at 10% 100%,rgba(255,207,92,.08),transparent 55%),
+  var(--slide-bg)}
+/* scanlines + grid */
+.fx{position:absolute;inset:0;pointer-events:none}
+.fx.scan{background:repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px)}
+.fx.grid{background-image:linear-gradient(rgba(255,157,60,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,157,60,.06) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at 60% 50%,#000 40%,transparent 85%)}
+.topbar{position:absolute;top:0;left:0;right:0;height:64px;border-bottom:1px solid rgba(255,157,60,.18);
+  display:flex;align-items:center;gap:14px;padding:0 64px;font-family:var(--font-mono);font-size:16px;color:var(--ink-soft);letter-spacing:.12em}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--glow)}
+.topbar .sp{flex:1}
+.prompt{color:var(--amber)}
+.content{position:absolute;left:96px;top:200px;right:96px}
+.kicker{font-family:var(--font-mono);font-size:26px;color:var(--amber-2);letter-spacing:.04em;text-shadow:0 0 12px rgba(255,207,92,.4)}
+.kicker b{color:var(--amber)}
+.title{font-family:var(--font-body);font-weight:900;color:var(--ink);font-size:96px;line-height:1.16;margin-top:36px;max-width:1250px;letter-spacing:-.01em}
+.title .hl{color:var(--amber);text-shadow:0 0 22px var(--glow)}
+.numbox{position:absolute;right:96px;bottom:110px;font-family:var(--font-mono);text-align:right}
+.numbox .val{font-size:340px;line-height:.8;font-weight:700;color:var(--amber-2);
+  letter-spacing:-.05em;text-shadow:0 0 30px var(--glow),0 0 80px rgba(255,157,60,.3)}
+.numbox .cap{font-size:24px;color:var(--ink-soft);letter-spacing:.18em;margin-top:18px}
+.numbox .cap::before{content:"// ";color:var(--amber)}
+.blink{display:inline-block;width:26px;height:46px;background:var(--amber);vertical-align:-6px;margin-left:8px;
+  animation:blink 1.05s steps(1) infinite;box-shadow:0 0 18px var(--glow)}
+@keyframes blink{50%{opacity:0}}
+/* entrance */
+.anim{opacity:0;transform:translateY(24px);animation:rise .8s cubic-bezier(.16,1,.3,1) forwards}
+.anim.d1{animation-delay:.1s}.anim.d2{animation-delay:.26s}.anim.d3{animation-delay:.5s}.anim.d4{animation-delay:.75s}
+@keyframes rise{to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="deckStage">
+    <section class="slide title-slide active visible">
+      <div class="fx grid"></div>
+      <div class="fx scan"></div>
+      <div class="topbar"><span class="dot"></span><span>AGENT_JOBS / 2026</span><span class="sp"></span><span>20 COMPANIES · 2625 ROLES</span></div>
+      <div class="content">
+        <p class="kicker anim d1"><b>&gt;</b> 我扒了 20 家公司 · 2625 个岗位<span class="blink"></span></p>
+        <h1 class="title anim d2">真正在做<span class="hl">大模型 / Agent 应用</span>的，<br>只有 <span class="hl">447</span> 个</h1>
+      </div>
+      <div class="numbox anim d3">
+        <div class="val">447</div>
+        <div class="cap">Agent 应用开发岗</div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+class SlidePresentation{
+  constructor(){this.slides=document.querySelectorAll('.slide');this.stage=document.getElementById('deckStage');this.scale();this.nav()}
+  scale(){const f=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);const x=(innerWidth-1920*s)/2;const y=(innerHeight-1080*s)/2;this.stage.style.transform=`translate(${x}px,${y}px) scale(${s})`};f();addEventListener('resize',f)}
+  nav(){addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key))this.go(1);if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key))this.go(-1)})}
+  go(d){}
+}
+new SlidePresentation();
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三种配色对比</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#17171a;color:#e8e8ee;font-family:'Inter','Noto Sans SC',sans-serif;padding:34px 34px 44px}
+  .head{text-align:center;margin-bottom:26px}
+  .head h1{font-size:26px;margin:0 0 8px;font-weight:800;letter-spacing:.01em}
+  .head p{margin:0;color:#9a9aa8;font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .col{display:flex;flex-direction:column;gap:12px}
+  .mini{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:22px 24px;
+    display:flex;flex-direction:column;background:var(--bg);color:var(--txt);
+    box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px var(--ring)}
+  .mini::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 12% 0%,var(--glow1),transparent 55%),
+               radial-gradient(ellipse at 90% 100%,var(--glow2),transparent 55%)}
+  .m-kick{position:relative;font-size:12px;font-weight:600;color:var(--acc);letter-spacing:.02em;margin-bottom:12px}
+  .m-h{position:relative;font-size:19px;line-height:1.28;font-weight:800;letter-spacing:-.01em}
+  .m-h span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .m-num{position:relative;font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:64px;line-height:1;margin-top:auto;letter-spacing:-.03em;
+    background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .m-bars{position:relative;display:flex;gap:8px;margin-top:14px}
+  .m-bars i{height:9px;border-radius:99px;background:var(--grad);display:block}
+  .meta{display:flex;align-items:center;gap:8px}
+  .sw{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+  .name{font-size:14px;font-weight:700}
+  .desc{font-size:12px;color:#9a9aa8;line-height:1.5}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);color:#c9c9d4}
+  /* A 暖阳浅色 */
+  .pal-a{--bg:#fff7ef;--txt:#2a160a;--acc:#e36a2d;--ring:rgba(120,60,20,.16);
+    --grad:linear-gradient(135deg,#d94860,#e36a2d 55%,#f2a341);
+    --glow1:rgba(227,106,45,.14);--glow2:rgba(242,163,65,.14)}
+  /* B 复古褐金 */
+  .pal-b{--bg:#282828;--txt:#ebdbb2;--acc:#fabd2f;--ring:rgba(235,219,178,.14);
+    --grad:linear-gradient(135deg,#fe8019,#fabd2f 55%,#b8bb26);
+    --glow1:rgba(254,128,25,.22);--glow2:rgba(250,189,47,.16)}
+  /* C 奶油青橙 */
+  .pal-c{--bg:#f3ead8;--txt:#201810;--acc:#c7502a;--ring:rgba(60,40,20,.2);
+    --grad:linear-gradient(135deg,#d4902a,#c7502a 55%,#2a7a7f);
+    --glow1:rgba(199,80,42,.12);--glow2:rgba(42,122,127,.14)}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <div class="head">
+    <h1>三种配色方案 · 选一个</h1>
+    <p>同样内容、同样布局，只换色调。看完用字母告诉我选哪个。</p>
+  </div>
+  <div class="grid">
+
+    <div class="col">
+      <div class="mini pal-a">
+        <div class="m-kick">我扒了 20 家公司 · 2625 个岗位</div>
+        <div class="m-h">真正在做<span>大模型 / Agent 应用</span>的，只有</div>
+        <div class="m-num">578</div>
+        <div class="m-bars"><i style="width:100%"></i><i style="width:55%"></i><i style="width:28%"></i></div>
+      </div>
+      <div class="meta">
+        <span class="sw" style="background:#fff7ef"></span>
+        <span class="sw" style="background:#e36a2d"></span>
+        <span class="sw" style="background:#d94860"></span>
+        <span class="name">A · 暖阳浅色</span>
+        <span class="tag">明亮 / 亲和</span>
+      </div>
+      <div class="desc">米白底 + 珊瑚橙。清爽好读，适合视频号、小红书和白天录屏。</div>
+    </div>
+
+    <div class="col">
+      <div class="mini pal-b">
+        <div class="m-kick">我扒了 20 家公司 · 2625 个岗位</div>
+        <div class="m-h">真正在做<span>大模型 / Agent 应用</span>的，只有</div>
+        <div class="m-num">578</div>
+        <div class="m-bars"><i style="width:100%"></i><i style="width:55%"></i><i style="width:28%"></i></div>
+      </div>
+      <div class="meta">
+        <span class="sw" style="background:#282828"></span>
+        <span class="sw" style="background:#fabd2f"></span>
+        <span class="sw" style="background:#fe8019"></span>
+        <span class="name">B · 复古褐金</span>
+        <span class="tag">沉稳 / 复古</span>
+      </div>
+      <div class="desc">深褐底 + 琥珀金。有质感、不刺眼，适合睡前刷到的知识区视频。</div>
+    </div>
+
+    <div class="col">
+      <div class="mini pal-c">
+        <div class="m-kick">我扒了 20 家公司 · 2625 个岗位</div>
+        <div class="m-h">真正在做<span>大模型 / Agent 应用</span>的，只有</div>
+        <div class="m-num">578</div>
+        <div class="m-bars"><i style="width:100%"></i><i style="width:55%"></i><i style="width:28%"></i></div>
+      </div>
+      <div class="meta">
+        <span class="sw" style="background:#f3ead8"></span>
+        <span class="sw" style="background:#c7502a"></span>
+        <span class="sw" style="background:#2a7a7f"></span>
+        <span class="name">C · 奶油青橙</span>
+        <span class="tag">设计感 / 撞色</span>
+      </div>
+      <div class="desc">奶油米底 + 橙青撞色。杂志感强，辨识度高，偏小红书/设计向。</div>
+    </div>
+
+  </div>
+</body>
+</html>

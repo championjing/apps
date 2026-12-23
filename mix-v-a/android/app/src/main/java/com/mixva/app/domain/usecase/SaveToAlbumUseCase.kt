@@ -2,8 +2,9 @@ package com.mixva.app.domain.usecase
 
 import android.database.sqlite.SQLiteConstraintException
 import com.mixva.app.data.repo.AlbumRepository
-import com.mixva.app.data.repo.FileStore
 import com.mixva.app.data.repo.RecordRepository
+import com.mixva.app.data.repo.FileStore
+import java.io.File
 
 sealed interface SaveResult {
     data object Ok : SaveResult
@@ -21,7 +22,7 @@ class SaveToAlbumUseCase(
     suspend fun save(recordId: Long, localPath: String, now: Long): SaveResult {
         if (repo.claimSave(recordId) != 1) return SaveResult.NotPending
         val record = repo.recordById(recordId) ?: return SaveResult.NotPending
-        val name = record.fileName
+        val name = File(localPath).name.ifBlank { record.fileName }
         return try {
             album.purgeStalePending(name, relativePath, now)
             val existing = album.findCompleted(name, relativePath)

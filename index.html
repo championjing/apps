@@ -1,312 +1,251 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小工具集 · 导航</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冠军探秘赛博 · 独立开发者 & 自媒体博主</title>
+<meta name="description" content="冠军探秘赛博 · 独立开发者与自媒体博主。作品：MixVA 及多款在线网页工具。">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --paper:#f4efe7;--paper2:#ece5d8;--ink:#1c1a17;--ink2:#5a5348;
+    --muted:#8a8175;--line:#d8d0c2;--accent:#c4452c;
+    --serif:'Songti SC','Noto Serif SC','Source Han Serif SC',Georgia,serif;
+  }
+  html{scroll-behavior:smooth}
+  body{background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.6}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', 'PingFang SC', sans-serif;
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-            min-height: 100vh;
-            padding: 40px 20px;
-            color: #e8e8e8;
-        }
+  /* 导航 */
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:30px 0;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50;background:rgba(244,239,231,.82);backdrop-filter:blur(12px)}
+  .brand{display:flex;align-items:center;gap:11px;font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:-.3px;text-decoration:none;color:var(--ink)}
+  .brand i{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:14px;font-family:inherit;flex-shrink:0}
+  .navlinks{display:flex;gap:28px;font-size:14px;color:var(--ink2)}
+  .navlinks a{color:inherit;text-decoration:none;transition:.2s}
+  .navlinks a:hover{color:var(--accent)}
 
-        .wrapper {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+  /* Hero */
+  .hero{padding:80px 0 64px;max-width:880px}
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:12px;text-transform:uppercase;letter-spacing:2.6px;color:var(--accent);font-weight:600;margin-bottom:26px}
+  .eyebrow::before{content:'';width:28px;height:2px;background:var(--accent)}
+  h1.hero-title{font-family:var(--serif);font-size:clamp(46px,7.4vw,92px);font-weight:700;line-height:1.04;letter-spacing:-1.5px;margin-bottom:26px}
+  h1.hero-title em{font-style:italic;color:var(--accent)}
+  .lead{font-size:clamp(16px,2vw,19.5px);line-height:1.8;color:var(--ink2);max-width:600px;margin-bottom:36px}
+  .btns{display:flex;gap:12px;flex-wrap:wrap}
+  .btn-primary{background:var(--ink);color:var(--paper);border:0;padding:14px 30px;border-radius:999px;font-size:15px;font-weight:500;cursor:pointer;font-family:inherit;transition:.25s;text-decoration:none;display:inline-block}
+  .btn-primary:hover{background:var(--accent)}
+  .btn-ghost{background:transparent;color:var(--ink);border:1px solid #c9bfad;padding:14px 26px;border-radius:999px;font-size:15px;cursor:pointer;font-family:inherit;transition:.25s;text-decoration:none;display:inline-block}
+  .btn-ghost:hover{border-color:var(--ink)}
 
-        /* 顶部标题区 */
-        .header {
-            text-align: center;
-            margin-bottom: 60px;
-            animation: fadeInDown 0.8s ease;
-        }
+  /* 作品网格 */
+  .works{margin-top:24px;border-top:1px solid var(--line);padding-top:48px}
+  .works-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:30px}
+  .sec-title{font-size:13px;text-transform:uppercase;letter-spacing:2.6px;color:var(--muted)}
+  .sec-count{font-family:var(--serif);font-size:14px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+  .card{display:flex;flex-direction:column;text-decoration:none;color:inherit;transition:.3s}
+  .visual{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;margin-bottom:18px;display:flex;align-items:center;justify-content:center;background:var(--paper2);transition:.4s cubic-bezier(.4,0,.2,1)}
+  .card:hover .visual{transform:translateY(-4px);box-shadow:0 20px 44px rgba(60,40,20,.12)}
+  .visual img{width:82px;height:82px;border-radius:19px;box-shadow:0 12px 26px rgba(90,60,30,.28);transition:.45s}
+  .card:hover .visual img{transform:scale(1.06)}
+  .visual .emoji{font-size:56px;transition:.45s;filter:saturate(.92)}
+  .card:hover .visual .emoji{transform:scale(1.08)}
+  .v-mixva{background:linear-gradient(150deg,#e7dac4,#d3b998)}
+  .v-dsmm{background:linear-gradient(150deg,#e6d3ce,#d8b9ad)}
+  .v-tele{background:linear-gradient(150deg,#d9dccd,#b9c4a8)}
+  .v-best{background:linear-gradient(150deg,#e2dccb,#c9bd9a)}
+  .v-wave{background:linear-gradient(150deg,#d4d9e0,#aebacb)}
+  .v-cover{background:linear-gradient(150deg,#ecded6,#c4584a)}
+  .badge{position:absolute;top:13px;left:13px;z-index:2;font-size:10.5px;letter-spacing:1.8px;font-weight:700;padding:5px 10px;border-radius:7px;color:#f4efe7}
+  .badge-android{background:var(--accent)}
+  .badge-web{background:rgba(28,26,23,.86)}
 
-        .header .logo {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 80px;
-            height: 80px;
-            border-radius: 22px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.4);
-            margin-bottom: 24px;
-            font-size: 40px;
-        }
+  .kicker{font-size:11.5px;text-transform:uppercase;letter-spacing:2px;color:var(--accent);font-weight:600;margin-bottom:8px}
+  .card h3{font-family:var(--serif);font-size:23px;font-weight:700;letter-spacing:-.4px;margin-bottom:8px}
+  .card p{font-size:13.5px;line-height:1.65;color:var(--ink2);margin-bottom:14px;flex:1}
+  .tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+  .tag{font-size:11px;color:#6b6459;border:1px solid #c9bfad;padding:4px 10px;border-radius:999px}
+  .go{font-size:13px;color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:6px;transition:gap .3s}
+  .card:hover .go{gap:11px}
+  .card.pending{cursor:default}
+  .card.pending .go{color:var(--muted)}
 
-        .header h1 {
-            font-size: 42px;
-            font-weight: 700;
-            background: linear-gradient(90deg, #fff, #b8c6ff);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 12px;
-            letter-spacing: 2px;
-        }
+  /* 关于 */
+  .about{margin-top:84px;border-top:1px solid var(--line);padding-top:56px;display:grid;grid-template-columns:1.1fr .9fr;gap:48px}
+  .about h2{font-family:var(--serif);font-size:clamp(30px,4vw,46px);font-weight:700;line-height:1.15;letter-spacing:-1px;margin-bottom:22px}
+  .about h2 em{font-style:italic;color:var(--accent)}
+  .about p{font-size:16px;line-height:1.9;color:var(--ink2);margin-bottom:16px;max-width:520px}
+  .about .facts{border-left:1px solid var(--line);padding-left:34px;display:flex;flex-direction:column;gap:24px;align-self:center}
+  .fact .num{font-family:var(--serif);font-size:24px;font-weight:700;line-height:1.2;color:var(--ink)}
+  .fact .num b{color:var(--accent);font-weight:700}
+  .fact .lbl{font-size:13px;color:var(--muted);margin-top:8px;letter-spacing:.4px}
 
-        .header p {
-            font-size: 16px;
-            color: #8a94b8;
-            letter-spacing: 1px;
-        }
+  /* 联系 */
+  .contact{margin-top:84px;border-top:1px solid var(--line);padding-top:56px;padding-bottom:10px;text-align:center}
+  .contact h2{font-family:var(--serif);font-size:clamp(30px,4.6vw,52px);font-weight:700;letter-spacing:-1px;margin-bottom:16px}
+  .contact p{font-size:15.5px;color:var(--ink2);margin-bottom:32px}
+  .qr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;max-width:940px;margin:0 auto;align-items:start}
+  .qr-card{display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:.3s}
+  .qr-card:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(60,40,20,.12)}
+  .qr-card img{display:block;width:100%;height:auto}
+  .qr-name{padding:13px;font-size:14px;font-weight:600;text-align:center;border-top:1px solid var(--line);font-family:var(--serif)}
 
-        /* 工具卡片网格 */
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 28px;
-        }
+  /* 页脚 */
+  .footer{margin-top:80px;border-top:1px solid var(--line);padding:30px 0 46px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  .footer a{color:var(--ink2);text-decoration:none}
+  .footer a:hover{color:var(--accent)}
 
-        .card {
-            position: relative;
-            background: rgba(255, 255, 255, 0.04);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 20px;
-            padding: 32px;
-            text-decoration: none;
-            color: inherit;
-            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-            overflow: hidden;
-            animation: fadeInUp 0.8s ease backwards;
-        }
-
-        .card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: var(--accent, #667eea);
-            transform: scaleX(0);
-            transform-origin: left;
-            transition: transform 0.4s ease;
-        }
-
-        .card:hover {
-            transform: translateY(-8px);
-            background: rgba(255, 255, 255, 0.07);
-            border-color: rgba(255, 255, 255, 0.18);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
-        }
-
-        .card:hover::before {
-            transform: scaleX(1);
-        }
-
-        .card-icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 60px;
-            height: 60px;
-            border-radius: 16px;
-            background: var(--accent-bg, rgba(102, 126, 234, 0.15));
-            font-size: 30px;
-            margin-bottom: 20px;
-            transition: transform 0.35s ease;
-        }
-
-        .card:hover .card-icon {
-            transform: scale(1.1) rotate(-5deg);
-        }
-
-        .card h2 {
-            font-size: 22px;
-            font-weight: 600;
-            margin-bottom: 10px;
-            color: #fff;
-        }
-
-        .card .desc {
-            font-size: 14px;
-            line-height: 1.7;
-            color: #9aa3c4;
-            margin-bottom: 20px;
-            min-height: 48px;
-        }
-
-        .card .tags {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 22px;
-        }
-
-        .tag {
-            font-size: 12px;
-            padding: 4px 12px;
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.06);
-            color: #b8c1e0;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .card-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-top: 18px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        .open-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 14px;
-            font-weight: 500;
-            color: var(--accent, #667eea);
-            transition: gap 0.3s ease;
-        }
-
-        .card:hover .open-btn {
-            gap: 12px;
-        }
-
-        .card-path {
-            font-size: 12px;
-            color: #5a6285;
-            font-family: 'SF Mono', Monaco, monospace;
-        }
-
-        /* 空状态 */
-        .empty {
-            text-align: center;
-            padding: 80px 20px;
-            color: #5a6285;
-        }
-
-        /* 页脚 */
-        .footer {
-            text-align: center;
-            margin-top: 60px;
-            padding-top: 30px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            font-size: 13px;
-            color: #5a6285;
-        }
-
-        .footer span {
-            color: #8a94b8;
-        }
-
-        /* 动画 */
-        @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .card:nth-child(1) { animation-delay: 0.1s; }
-        .card:nth-child(2) { animation-delay: 0.2s; }
-        .card:nth-child(3) { animation-delay: 0.3s; }
-        .card:nth-child(4) { animation-delay: 0.4s; }
-        .card:nth-child(5) { animation-delay: 0.5s; }
-        .card:nth-child(6) { animation-delay: 0.6s; }
-
-        /* 响应式 */
-        @media (max-width: 600px) {
-            .header h1 { font-size: 32px; }
-            .grid { grid-template-columns: 1fr; gap: 20px; }
-            .card { padding: 24px; }
-        }
-    </style>
+  @media (max-width:900px){
+    .grid{grid-template-columns:repeat(2,1fr);gap:22px}
+  }
+  @media (max-width:800px){
+    .navlinks{display:none}
+    .about{grid-template-columns:1fr;gap:34px}
+    .about .facts{border-left:0;padding-left:0;flex-direction:row;flex-wrap:wrap;gap:28px}
+    .hero{padding:56px 0 44px}
+    .qr-grid{grid-template-columns:1fr;max-width:420px}
+  }
+  @media (max-width:560px){
+    .grid{grid-template-columns:1fr}
+  }
+</style>
 </head>
 <body>
-    <div class="wrapper">
-        <header class="header">
-            <div class="logo">🧰</div>
-            <h1>小工具集</h1>
-            <p>纯前端静态工具合集 · 点击卡片即可启动</p>
-        </header>
-
-        <main class="grid" id="grid"></main>
-
-        <footer class="footer">
-            共 <span id="count">0</span> 个工具 · 本页面为本地导航，所有工具均运行在浏览器中
-        </footer>
+<div class="wrap">
+  <nav class="nav">
+    <a class="brand" href="#top"><i>✦</i> 冠军探秘赛博</a>
+    <div class="navlinks">
+      <a href="#works">作品</a>
+      <a href="#about">关于</a>
+      <a href="#contact">联系</a>
     </div>
+  </nav>
 
-    <script>
-        // 工具清单：新增工具时在此添加一项即可
-        const tools = [
-            {
-                name: '大声密谋 3.0-独立版',
-                desc: '加密对话工具，将明文转换为"玛/卡/巴"排列组合，支持自定义 Key 双向加解密。',
-                path: '大声密谋/index.html',
-                icon: '🔐',
-                accent: '#667eea',
-                accentBg: 'rgba(102, 126, 234, 0.15)',
-                tags: ['加密', '纯前端', '可逆']
-            },
-            {
-                name: '视频封面设计工具',
-                desc: '为视频设计封面，支持自定义标题、字体、颜色、位置，横竖屏双预览，一键保存本地。',
-                path: '封面设计/index.html',
-                icon: '🎨',
-                accent: '#ff6b6b',
-                accentBg: 'rgba(255, 107, 107, 0.15)',
-                tags: ['图片', '设计', '保存']
-            },
-            {
-                name: '口播字幕滚动器',
-                desc: '提词器工具，粘贴文本或导入 txt/srt/ass 文件，字幕自动滚动，支持速度、字号、起始位置与背景色调节。',
-                path: '字幕机/口播字幕滚动.html',
-                icon: '📜',
-                accent: '#4a9eff',
-                accentBg: 'rgba(74, 158, 255, 0.15)',
-                tags: ['视频', '提词器', '滚动']
-            },
-            {
-                name: '从夯到拉 · 名词评级',
-                desc: '输入一组名词，拖拽到从「夯」到「拉」的阶梯档位上，快速给它们分个高下。',
-                path: 'best-worst/index.html',
-                icon: '🪜',
-                accent: '#ff6b3d',
-                accentBg: 'rgba(255, 107, 61, 0.15)',
-                tags: ['拖拽', '评级', '排序']
-            }
-        ];
+  <header class="hero" id="top">
+    <div class="eyebrow">Independent Developer · Creator</div>
+    <h1 class="hero-title">冠军探秘<em>赛博</em></h1>
+    <p class="lead">独立开发者，也是自媒体博主。我亲手设计并实现影像、录音与音视频工具，把「能用」和「好看」当成同一件事。</p>
+    <div class="btns">
+      <a class="btn-primary" href="#works">看看我的作品 →</a>
+      <a class="btn-ghost" href="#about">关于我</a>
+    </div>
+  </header>
 
-        const grid = document.getElementById('grid');
-        const count = document.getElementById('count');
-        count.textContent = tools.length;
+  <section class="works" id="works">
+    <div class="works-head">
+      <span class="sec-title">Selected Works</span>
+      <span class="sec-count">05 件作品 · Android + Web</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
 
-        if (tools.length === 0) {
-            grid.innerHTML = '<div class="empty">暂无工具，请在二级目录下添加小工具项目</div>';
-        } else {
-            grid.innerHTML = tools.map(t => `
-                <a class="card" href="${t.path}" style="--accent:${t.accent};--accent-bg:${t.accentBg}">
-                    <div class="card-icon">${t.icon}</div>
-                    <h2>${t.name}</h2>
-                    <p class="desc">${t.desc}</p>
-                    <div class="tags">
-                        ${t.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}
-                    </div>
-                    <div class="card-footer">
-                        <span class="open-btn">启动工具 →</span>
-                        <span class="card-path">${t.path}</span>
-                    </div>
-                </a>
-            `).join('');
-        }
-    </script>
+  <section class="about" id="about">
+    <div>
+      <h2><em>Product</em> Builder</h2>
+      <p>我是冠军探秘赛博。白天写代码，晚上折腾镜头和声音。这里放的不是 Demo，而是我自己每天在用、也在内容里反复打磨的东西。</p>
+      <p>MixVA 来自一个很具体的痛点：拍出来的画面不错，声音却总是差一点。于是我把「对齐、试听、替换」这条流程做成了一台顺手的工具。</p>
+      <p>如果你也在做类似的尝试，欢迎来聊。</p>
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="num"><b>05</b> 件作品</div><div class="lbl">Android App + 在线工具</div></div>
+      <div class="fact"><div class="num">独立开发</div><div class="lbl">设计、实现、打磨</div></div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <h2>欢迎关注</h2>
+    <p>在 B 站、抖音、小红书找到我，扫码或长按识别二维码。</p>
+    <div class="qr-grid">
+      <a class="qr-card" href="assets/social/bili.png" target="_blank" rel="noopener">
+        <img src="assets/social/bili.png" alt="B 站二维码">
+        <div class="qr-name">B 站</div>
+      </a>
+      <a class="qr-card" href="assets/social/douyin.png" target="_blank" rel="noopener">
+        <img src="assets/social/douyin.png" alt="抖音二维码">
+        <div class="qr-name">抖音</div>
+      </a>
+      <a class="qr-card" href="assets/social/xhs.png" target="_blank" rel="noopener">
+        <img src="assets/social/xhs.png" alt="小红书二维码">
+        <div class="qr-name">小红书</div>
+      </a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>© 2026 冠军探秘赛博 · 用代码与镜头记录</span>
+    <a href="#top">回到顶部 ↑</a>
+  </footer>
+</div>
+
+<script>
+  const WORKS = [
+    {
+      type:'android', badge:'ANDROID', status:'Android App',
+      title:'MixVA', thumb:'v-mixva', img:'assets/mixva-icon.png',
+      desc:'把更好的声音重新接回画面：导入视频与内录音轨，自动对齐后一键合成。',
+      tags:['音频对齐','内录音轨','视频'],
+      action:'下载 APK · 链接待补', href:'#', pending:true, blank:false
+    },
+    {
+      type:'web', badge:'WEB', status:'Web Tool',
+      title:'大声密谋', thumb:'v-dsmm', emoji:'🔐',
+      desc:'把明文变成「玛卡巴」排列组合的双向加密对话工具。',
+      tags:['加密','纯前端'],
+      action:'在线使用 →', href:'tools/dsmm/index.html', pending:false, blank:true
+    },
+    {
+      type:'web', badge:'WEB', status:'Web Tool',
+      title:'口播字幕机', thumb:'v-tele', emoji:'📜',
+      desc:'提词器级别的字幕滚动，导入文本即可开播。',
+      tags:['视频','提词器'],
+      action:'在线使用 →', href:'tools/teleprompter/index.html', pending:false, blank:true
+    },
+    {
+      type:'web', badge:'WEB', status:'Web Tool',
+      title:'名词评级', thumb:'v-best', emoji:'🪜',
+      desc:'把一堆名词拖进从「夯」到「拉」的阶梯里分高下。',
+      tags:['拖拽','评级'],
+      action:'在线使用 →', href:'tools/best-worst/index.html', pending:false, blank:true
+    },
+    {
+      type:'web', badge:'WEB', status:'Web Tool',
+      title:'音频波形对比', thumb:'v-wave', emoji:'🎚️',
+      desc:'把多段音频的波形摆在一起，直观听辨与比对差异。',
+      tags:['音频','波形'],
+      action:'在线使用 →', href:'tools/waveform/index.html', pending:false, blank:true
+    },
+    {
+      type:'web', badge:'WEB', status:'Web Tool',
+      title:'封面设计', thumb:'v-cover', emoji:'🖼️',
+      desc:'一套标题与人物图，同时出 3:4 与 4:3 两版封面，可拖拽微调。',
+      tags:['封面','Canvas'],
+      action:'在线使用 →', href:'tools/cover/index.html', pending:false, blank:true
+    }
+  ];
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = WORKS.map(w => {
+    const visual = w.img
+      ? `<img src="${w.img}" alt="${w.title}">`
+      : `<span class="emoji">${w.emoji}</span>`;
+    const tag = w.pending ? 'div' : 'a';
+    const attrs = w.pending
+      ? 'class="card pending"'
+      : `class="card" href="${w.href}" ${w.blank ? 'target="_blank" rel="noopener"' : ''}`;
+    return `
+      <${tag} ${attrs}>
+        <div class="visual ${w.thumb}">
+          <span class="badge badge-${w.type}">${w.badge}</span>
+          ${visual}
+        </div>
+        <div class="kicker">${w.status}</div>
+        <h3>${w.title}</h3>
+        <p>${w.desc}</p>
+        <div class="tags">${w.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+        <span class="go">${w.action}</span>
+      </${tag}>
+    `;
+  }).join('');
+</script>
 </body>
 </html>

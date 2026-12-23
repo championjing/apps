@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 岗位观察 · 447 个 AI 应用岗</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* =========================================================
+   主题令牌 · C 砖红拼贴 (Collage Ember)
+   ========================================================= */
+:root{
+  --stage-bg:#17110b; --slide-bg:#efe3cc;
+  --paper:#efe3cc; --paper-2:#e7d8bc; --ink:#231a10; --ink-soft:#6d553a;
+  --brick:#c1442e; --mustard:#d9a441; --forest:#3f5a3a;
+  --font-display:'DM Serif Display','Noto Serif SC',serif;
+  --font-body:'Noto Sans SC',sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+
+/* =========================================================
+   PASTE OF viewport-base.css（固定 16:9 舞台，强制基础样式）
+   ========================================================= */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000}
+@media print{html,body{width:1920px;height:auto;overflow:visible;background:#fff}.deck-viewport{position:static;overflow:visible;background:#fff}.deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none}.slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always}.slide:last-child{break-after:auto}.deck-controls{display:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}}
+
+/* =========================================================
+   通用版式与装饰
+   ========================================================= */
+*{margin:0;padding:0;box-sizing:border-box}
+.slide{background:
+  radial-gradient(ellipse at 18% 8%,rgba(217,164,65,.18),transparent 55%),
+  radial-gradient(ellipse at 94% 94%,rgba(193,68,46,.13),transparent 55%),
+  var(--paper)}
+.grain{position:absolute;inset:0;opacity:.45;pointer-events:none;
+  background-image:radial-gradient(rgba(60,40,20,.12) 1px,transparent 1px);background-size:6px 6px}
+.pad{position:absolute;inset:0;padding:88px 120px;display:flex;flex-direction:column}
+.kick{display:inline-flex;align-items:center;gap:12px;align-self:flex-start;
+  font-family:var(--font-body);font-weight:700;font-size:23px;color:var(--paper);
+  background:var(--brick);padding:9px 20px;transform:rotate(-2deg);letter-spacing:.03em;
+  box-shadow:5px 6px 0 rgba(35,26,16,.85)}
+.kick .dot{width:9px;height:9px;border-radius:50%;background:var(--mustard)}
+.h{font-family:var(--font-display);font-weight:400;color:var(--ink);
+  font-size:78px;line-height:1.12;letter-spacing:-.01em;margin-top:30px;max-width:1450px}
+.h b{color:var(--brick);font-style:italic;font-weight:400}
+.h .mu{background:linear-gradient(180deg,transparent 60%,var(--mustard) 60%)}
+.body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px;min-height:0}
+.note{margin-top:18px;font-family:var(--font-body);font-size:23px;color:var(--ink-soft);line-height:1.5}
+.note b{color:var(--brick);font-weight:700}
+.pgn{position:absolute;right:120px;bottom:64px;font-family:var(--font-display);font-style:italic;
+  font-size:26px;color:var(--ink-soft);opacity:.7}
+.seal{width:330px;height:330px;border-radius:50%;border:5px solid var(--forest);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(239,227,204,.55);transform:rotate(8deg);box-shadow:8px 10px 0 rgba(35,26,16,.12)}
+.seal .n{font-family:var(--font-display);font-size:150px;line-height:.82;color:var(--forest)}
+.seal .cap{font-family:var(--font-body);font-weight:700;font-size:21px;color:var(--forest);letter-spacing:.12em;margin-top:10px}
+
+/* 进场动画 */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s)}
+.slide.visible .reveal{opacity:1;transform:translateY(0)}
+
+/* 条形榜 */
+.bars{display:flex;flex-direction:column;gap:15px}
+.bars.wide{gap:12px}
+.bars.wide .row{grid-template-columns:210px 1fr 160px}
+.bars.wide .lbl{font-size:25px}
+.bars.wide .val{font-size:30px}
+.row{display:grid;grid-template-columns:230px 1fr 92px;align-items:center;gap:20px}
+.lbl{font-family:var(--font-body);font-weight:700;font-size:27px;color:var(--ink);white-space:nowrap}
+.track{height:34px;background:rgba(35,26,16,.10);border-radius:3px;overflow:hidden;position:relative;
+  box-shadow:inset 0 0 0 1px rgba(35,26,16,.08)}
+.fill{height:100%;background:var(--brick);transform:scaleX(0);transform-origin:left;
+  transition:transform .9s var(--ease);transition-delay:var(--d,.1s);
+  box-shadow:3px 0 0 rgba(35,26,16,.15)}
+.fill.mu{background:var(--mustard)}
+.slide.visible .fill{transform:scaleX(1)}
+.val{font-family:var(--font-display);font-size:34px;text-align:right;color:var(--brick);line-height:1}
+
+/* 漏斗 */
+.funnel{display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;gap:6px}
+.fcard{padding:34px 20px;text-align:center;background:rgba(239,227,204,.7);border:3px solid var(--ink);
+  transform:rotate(-1.2deg);box-shadow:6px 7px 0 rgba(35,26,16,.16)}
+.fcard:nth-child(3){transform:rotate(1.2deg)}
+.fcard.hot{background:var(--brick);border-color:var(--ink)}
+.fcard.hot .fn,.fcard.hot .fl{color:var(--paper)}
+.fn{font-family:var(--font-display);font-size:72px;line-height:1;color:var(--ink)}
+.fl{margin-top:10px;font-family:var(--font-body);font-weight:700;font-size:22px;color:var(--ink-soft)}
+.farrow{text-align:center;font-family:var(--font-display);font-size:48px;color:var(--brick)}
+
+/* 双栏 */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.panel{background:rgba(239,227,204,.65);border:3px solid var(--ink);padding:44px 46px;
+  box-shadow:7px 8px 0 rgba(35,26,16,.14)}
+.panel .pt{font-family:var(--font-body);font-weight:700;font-size:24px;letter-spacing:.06em;color:var(--brick)}
+.panel .pv{font-family:var(--font-display);font-size:120px;line-height:1;color:var(--ink);margin-top:8px}
+.panel .ps{font-family:var(--font-body);font-size:22px;color:var(--ink-soft);margin-top:14px}
+.panel.alt{background:var(--forest);border-color:var(--ink)}
+.panel.alt .pt{color:var(--mustard)}.panel.alt .pv{color:var(--paper)}.panel.alt .ps{color:rgba(239,227,204,.8)}
+
+/* 大数字 */
+.bignum{font-family:var(--font-display);font-size:300px;line-height:.82;color:var(--brick);letter-spacing:-.03em}
+.bignum mu{color:var(--forest)}
+
+/* 三条建议 */
+.steps{display:flex;flex-direction:column;gap:26px}
+.step{display:flex;align-items:flex-start;gap:26px}
+.step .no{font-family:var(--font-display);font-size:60px;line-height:.9;color:var(--paper);
+  background:var(--brick);width:82px;height:82px;display:flex;align-items:center;justify-content:center;
+  transform:rotate(-3deg);box-shadow:4px 5px 0 rgba(35,26,16,.85);flex:0 0 auto}
+.step .tx{font-family:var(--font-body);font-size:30px;line-height:1.45;color:var(--ink);padding-top:6px}
+.step .tx b{color:var(--brick);font-weight:900}
+
+/* 饼图 */
+.pie-wrap{display:flex;align-items:center;gap:60px}
+.pie{flex:0 0 auto;filter:drop-shadow(7px 9px 0 rgba(35,26,16,.10))}
+.pie path{stroke:var(--paper);stroke-width:4;stroke-linejoin:round}
+.legend{display:flex;flex-direction:column;gap:13px}
+.legend.two{display:grid;grid-template-columns:1fr 1fr;gap:12px 40px}
+.li{display:flex;align-items:center;gap:13px;font-family:var(--font-body);font-size:23px;color:var(--ink);line-height:1.2}
+.sw{width:20px;height:20px;flex:0 0 auto;border:2px solid var(--ink)}
+.li .nm{font-weight:700;white-space:nowrap}
+.li .pc{margin-left:auto;font-family:var(--font-display);color:var(--ink-soft);font-size:23px;padding-left:14px}
+.legend.two .li,.legend.two .li .pc{font-size:20px}
+
+/* 竖漏斗 */
+.vf{border:3px solid var(--ink);background:rgba(239,227,204,.7);padding:22px 16px;text-align:center;box-shadow:5px 6px 0 rgba(35,26,16,.15)}
+.vf .fn{font-family:var(--font-display);font-size:54px;line-height:1;color:var(--ink)}
+.vf .fl{font-family:var(--font-body);font-weight:700;font-size:18px;color:var(--ink-soft);margin-top:6px}
+.vf.hot{background:var(--brick)}
+.vf.hot .fn,.vf.hot .fl{color:var(--paper)}
+.va{text-align:center;font-family:var(--font-display);font-size:34px;line-height:1.3;color:var(--brick)}
+
+/* 占比分解 */
+.brk{display:flex;flex-direction:column;gap:18px}
+.br{display:grid;grid-template-columns:160px 1fr 64px;align-items:center;gap:16px}
+.br .bn{font-family:var(--font-body);font-weight:700;font-size:24px;color:var(--ink);white-space:nowrap}
+.br .bt{height:26px;background:rgba(35,26,16,.10)}
+.br .bf{height:100%;background:var(--brick)}
+.br .bf.mu{background:var(--mustard)}
+.br .bf.fo{background:var(--forest)}
+.br .bv{font-family:var(--font-display);font-size:25px;text-align:right;color:var(--brick)}
+
+/* 小字清单 */
+.mini{font-family:var(--font-body);font-size:21px;line-height:1.75;color:var(--ink-soft);max-width:620px}
+.mini b{color:var(--ink);font-weight:700}
+
+/* 标签片 */
+.chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
+.chip{font-family:var(--font-body);font-weight:700;font-size:22px;color:var(--ink);
+  background:var(--mustard);padding:8px 18px;transform:rotate(-1deg);box-shadow:3px 4px 0 rgba(35,26,16,.2)}
+.chip:nth-child(even){transform:rotate(1.5deg);background:#e8c98c}
+
+/* 内联编辑控件 */
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:18px;right:18px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:10001;
+  font:600 14px var(--font-body);color:#fff;background:var(--brick);border:none;border-radius:6px;padding:9px 14px;cursor:pointer}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+body.editing .deck-stage{outline:3px dashed var(--brick);outline-offset:-3px}
+body.editing [data-e]{outline:1px dashed rgba(193,68,46,.6);outline-offset:3px;cursor:text}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="deckStage">
+
+    <!-- ============ 1 封面 ============ -->
+    <section class="slide title-slide active visible">
+      <div class="grain"></div>
+      <div class="pad" style="justify-content:center">
+        <span class="kick reveal" data-e><span class="dot"></span>我扒了 20 家公司 · 2625 个岗位</span>
+        <h1 class="h reveal" style="--d:.15s;font-size:96px;max-width:1350px" data-e>
+          真正做 Agent 的岗位，<br>到底长什么样
+        </h1>
+      </div>
+      <div class="pgn">01 / 12</div>
+    </section>
+
+    <!-- ============ 2 漏斗 + 2625 分类饼图 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>怎么筛出来的</span>
+        <h2 class="h reveal" style="--d:.12s;font-size:70px" data-e>2625 个岗位，最后只剩 <b>447</b> 个</h2>
+        <div class="body" style="flex-direction:row;align-items:center;gap:66px">
+          <div class="reveal" style="--d:.22s;width:360px;flex:0 0 auto;display:flex;flex-direction:column">
+            <div class="vf"><div class="fn">2625</div><div class="fl">全部在招岗位</div></div>
+            <div class="va">↓</div>
+            <div class="vf"><div class="fn">578</div><div class="fl">AI 应用 / 平台岗</div></div>
+            <div class="va">↓</div>
+            <div class="vf hot"><div class="fn">447</div><div class="fl">Agent 应用开发岗</div></div>
+          </div>
+          <div class="pie-wrap reveal" style="--d:.4s">
+            <svg class="pie" width="336" height="336" viewBox="0 0 420 420">
+              <path d="M210,210 L210.0,20.0 A190,190 0 0 1 283.3,385.3 Z" fill="#c1442e"></path>
+              <path d="M210,210 L283.3,385.3 A190,190 0 0 1 36.6,287.6 Z" fill="#d9a441"></path>
+              <path d="M210,210 L36.6,287.6 A190,190 0 0 1 78.0,73.4 Z" fill="#8f6b3f"></path>
+              <path d="M210,210 L78.0,73.4 A190,190 0 0 1 210.0,20.0 Z" fill="#3f5a3a"></path>
+            </svg>
+            <div class="legend">
+              <div class="li"><span class="sw" style="background:#c1442e"></span><span class="nm" data-e>应用研发</span><span class="pc" data-e>1147 · 44%</span></div>
+              <div class="li"><span class="sw" style="background:#d9a441"></span><span class="nm" data-e>模型 / 算法</span><span class="pc" data-e>646 · 25%</span></div>
+              <div class="li"><span class="sw" style="background:#8f6b3f"></span><span class="nm" data-e>其他（研发为主）</span><span class="pc" data-e>511 · 19%</span></div>
+              <div class="li"><span class="sw" style="background:#3f5a3a"></span><span class="nm" data-e>AI 产品</span><span class="pc" data-e>321 · 12%</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="note reveal" style="--d:.55s" data-e>Agent 应用和大模型应用是同一类，加上 AI 平台，三者都归为应用研发；「其他」以研发为主，也含少量运营、设计等非技术岗。</p>
+      </div>
+      <div class="pgn">02 / 12</div>
+    </section>
+
+    <!-- ============ 3 占比 + 剩余构成 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>这类岗有多大</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>应用研发，是大盘里<b>最大的一类</b></h2>
+        <div class="body" style="flex-direction:row;align-items:center;gap:90px">
+          <div class="reveal" style="--d:.22s">
+            <div class="bignum" data-e>44%</div>
+            <p class="note" style="margin:14px 0 0;font-size:26px;color:var(--ink)" data-e>1147 / 2625 个在招岗位</p>
+          </div>
+          <div class="brk reveal" style="--d:.4s">
+            <div class="br"><span class="bn" data-e>Agent / 大模型应用</span><div class="bt"><div class="bf" style="width:100%"></div></div><span class="bv" data-e>794</span></div>
+            <div class="br"><span class="bn" data-e>AI 平台</span><div class="bt"><div class="bf mu" style="width:44%"></div></div><span class="bv" data-e>353</span></div>
+            <p class="note" style="margin:6px 0 0;max-width:640px" data-e>这 1147 个里，有 <b>447 个</b>明确把 Agent 写进核心职责。</p>
+          </div>
+        </div>
+      </div>
+      <div class="pgn">03 / 12</div>
+    </section>
+
+    <!-- ============ 4 公司饼图 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>谁在招</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>字节一家，就占了四成</h2>
+        <div class="body" style="flex-direction:row;align-items:center;gap:56px">
+          <svg class="pie reveal" style="--d:.22s;width:392px;height:392px" viewBox="0 0 420 420">
+            <path d="M210,210 L210.0,20.0 A190,190 0 0 1 335.8,352.4 Z" fill="#c1442e"></path>
+            <path d="M210,210 L335.8,352.4 A190,190 0 0 1 214.0,400.0 Z" fill="#d9a441"></path>
+            <path d="M210,210 L214.0,400.0 A190,190 0 0 1 92.4,359.2 Z" fill="#3f5a3a"></path>
+            <path d="M210,210 L92.4,359.2 A190,190 0 0 1 27.6,263.4 Z" fill="#8f6b3f"></path>
+            <path d="M210,210 L27.6,263.4 A190,190 0 0 1 20.3,200.0 Z" fill="#d97b52"></path>
+            <path d="M210,210 L20.3,200.0 A190,190 0 0 1 30.5,147.7 Z" fill="#b8a074"></path>
+            <path d="M210,210 L30.5,147.7 A190,190 0 0 1 50.3,107.0 Z" fill="#a85a3c"></path>
+            <path d="M210,210 L50.3,107.0 A190,190 0 0 1 79.2,72.2 Z" fill="#c9a24b"></path>
+            <path d="M210,210 L79.2,72.2 A190,190 0 0 1 99.8,55.2 Z" fill="#5c7a52"></path>
+            <path d="M210,210 L99.8,55.2 A190,190 0 0 1 210.0,20.0 Z" fill="#9a8a6a"></path>
+          </svg>
+          <div class="legend two reveal" style="--d:.4s">
+            <div class="li"><span class="sw" style="background:#c1442e"></span><span class="nm" data-e>字节跳动</span><span class="pc" data-e>172 · 38%</span></div>
+            <div class="li"><span class="sw" style="background:#d9a441"></span><span class="nm" data-e>美团</span><span class="pc" data-e>50 · 11%</span></div>
+            <div class="li"><span class="sw" style="background:#3f5a3a"></span><span class="nm" data-e>腾讯</span><span class="pc" data-e>49 · 11%</span></div>
+            <div class="li"><span class="sw" style="background:#8f6b3f"></span><span class="nm" data-e>小红书</span><span class="pc" data-e>44 · 10%</span></div>
+            <div class="li"><span class="sw" style="background:#d97b52"></span><span class="nm" data-e>蚂蚁</span><span class="pc" data-e>24 · 5%</span></div>
+            <div class="li"><span class="sw" style="background:#b8a074"></span><span class="nm" data-e>阿里巴巴</span><span class="pc" data-e>20 · 4%</span></div>
+            <div class="li"><span class="sw" style="background:#a85a3c"></span><span class="nm" data-e>百度</span><span class="pc" data-e>17 · 4%</span></div>
+            <div class="li"><span class="sw" style="background:#c9a24b"></span><span class="nm" data-e>小米</span><span class="pc" data-e>17 · 4%</span></div>
+            <div class="li"><span class="sw" style="background:#5c7a52"></span><span class="nm" data-e>网易</span><span class="pc" data-e>10 · 2%</span></div>
+            <div class="li"><span class="sw" style="background:#9a8a6a"></span><span class="nm" data-e>其他 8 家</span><span class="pc" data-e>44 · 10%</span></div>
+          </div>
+        </div>
+        <p class="note reveal" style="--d:.55s" data-e>前 9 家合计 <b>403 个</b>，占全部 447 的 90%。</p>
+      </div>
+      <div class="pgn">04 / 12</div>
+    </section>
+
+    <!-- ============ 5 大厂 vs 创业 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>大厂还是创业公司</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>93% 的机会，在大厂</h2>
+        <div class="body">
+          <div class="duo reveal" style="--d:.25s">
+            <div class="panel"><div class="pt" data-e>大厂 · 11 家</div><div class="pv" data-e>417</div><div class="ps" data-e>字节、美团、腾讯、小红书、蚂蚁、阿里、百度、小米、网易、滴滴、京东</div></div>
+            <div class="panel alt"><div class="pt" data-e>AI 创业 · 7 家</div><div class="pv" data-e>30</div><div class="ps" data-e>零一 9、MiniMax 6、讯飞 6、Kimi 3、商汤 3、DeepSeek 2、百川 1</div></div>
+          </div>
+          <p class="note reveal" style="--d:.42s" data-e>创业公司岗位少，但更集中；想赌成长性，可以盯这几家。</p>
+        </div>
+      </div>
+      <div class="pgn">05 / 12</div>
+    </section>
+
+    <!-- ============ 6 城市 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>去哪座城</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>北京一城，占了一半</h2>
+        <div class="body">
+          <div class="bars reveal" style="--d:.22s">
+            <div class="row"><span class="lbl" data-e>北京</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val" data-e>234</span></div>
+            <div class="row"><span class="lbl" data-e>上海</span><div class="track"><div class="fill" style="width:58%"></div></div><span class="val" data-e>135</span></div>
+            <div class="row"><span class="lbl" data-e>杭州</span><div class="track"><div class="fill" style="width:37%"></div></div><span class="val" data-e>86</span></div>
+            <div class="row"><span class="lbl" data-e>深圳</span><div class="track"><div class="fill" style="width:27%"></div></div><span class="val" data-e>64</span></div>
+            <div class="row"><span class="lbl" data-e>广州</span><div class="track"><div class="fill" style="width:10%"></div></div><span class="val" data-e>23</span></div>
+            <div class="row"><span class="lbl" data-e>成都</span><div class="track"><div class="fill" style="width:6%"></div></div><span class="val" data-e>13</span></div>
+          </div>
+          <p class="note reveal" style="--d:.45s" data-e>一个岗位可能挂好几座城市，这里按提及次数算；<b>北上杭深</b> 机会最多。</p>
+        </div>
+      </div>
+      <div class="pgn">06 / 12</div>
+    </section>
+
+    <!-- ============ 7 技能总览 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>招聘要求里最常出现的能力</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>前 10 个高频词</h2>
+        <div class="body">
+          <div class="bars reveal" style="--d:.22s">
+            <div class="row"><span class="lbl" data-e>Agent</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val" data-e>424</span></div>
+            <div class="row"><span class="lbl" data-e>大模型</span><div class="track"><div class="fill" style="width:57%"></div></div><span class="val" data-e>241</span></div>
+            <div class="row"><span class="lbl" data-e>LLM</span><div class="track"><div class="fill" style="width:46%"></div></div><span class="val" data-e>196</span></div>
+            <div class="row"><span class="lbl" data-e>RAG</span><div class="track"><div class="fill" style="width:43%"></div></div><span class="val" data-e>181</span></div>
+            <div class="row"><span class="lbl" data-e>Python</span><div class="track"><div class="fill" style="width:42%"></div></div><span class="val" data-e>176</span></div>
+            <div class="row"><span class="lbl" data-e>评测</span><div class="track"><div class="fill" style="width:40%"></div></div><span class="val" data-e>168</span></div>
+            <div class="row"><span class="lbl" data-e>上下文</span><div class="track"><div class="fill" style="width:36%"></div></div><span class="val" data-e>152</span></div>
+            <div class="row"><span class="lbl" data-e>智能体</span><div class="track"><div class="fill" style="width:35%"></div></div><span class="val" data-e>147</span></div>
+            <div class="row"><span class="lbl" data-e>Prompt</span><div class="track"><div class="fill" style="width:34%"></div></div><span class="val" data-e>145</span></div>
+            <div class="row"><span class="lbl" data-e>编排</span><div class="track"><div class="fill" style="width:33%"></div></div><span class="val" data-e>139</span></div>
+          </div>
+          <p class="note reveal" style="--d:.55s" data-e>均为 447 个岗位的 JD 命中次数，反映招聘方的能力偏好。</p>
+        </div>
+      </div>
+      <div class="pgn">07 / 12</div>
+    </section>
+
+    <!-- ============ 8 技能分层 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>分成两组看更清楚</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>一种是入场券，一种是<b>拉开差距</b></h2>
+        <div class="body">
+          <div class="duo reveal" style="--d:.25s">
+            <div class="panel">
+              <div class="pt" data-e>基础底座 · 人人要</div>
+              <div class="chips" data-e><span class="chip">Agent 424</span><span class="chip">大模型 241</span><span class="chip">LLM 196</span><span class="chip">Python 176</span></div>
+              <div class="ps" data-e style="margin-top:22px">几乎每个岗位都会提，属于默认配置。</div>
+            </div>
+            <div class="panel alt">
+              <div class="pt" data-e>区分项 · 真正加分</div>
+              <div class="chips" data-e><span class="chip">RAG 181</span><span class="chip">评测 168</span><span class="chip">编排 139</span><span class="chip">工具调用 116</span><span class="chip">记忆 102</span><span class="chip">MCP 86</span></div>
+              <div class="ps" data-e style="margin-top:22px">出现频率更低，但掌握这些的人更有优势。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pgn">08 / 12</div>
+    </section>
+
+    <!-- ============ 9 经验门槛 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>经验要求</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>近六成岗位，<b>没写年限</b></h2>
+        <div class="body">
+          <div class="bars wide reveal" style="--d:.22s">
+            <div class="row"><span class="lbl" data-e>不限</span><div class="track"><div class="fill" style="width:1.3%"></div></div><span class="val" data-e>6 · 1.3%</span></div>
+            <div class="row"><span class="lbl" data-e>1 年以上</span><div class="track"><div class="fill" style="width:5.6%"></div></div><span class="val" data-e>25 · 5.6%</span></div>
+            <div class="row"><span class="lbl" data-e>2 年以上</span><div class="track"><div class="fill" style="width:5.6%"></div></div><span class="val" data-e>25 · 5.6%</span></div>
+            <div class="row"><span class="lbl" data-e>3 年以上</span><div class="track"><div class="fill" style="width:17.9%"></div></div><span class="val" data-e>80 · 17.9%</span></div>
+            <div class="row"><span class="lbl" data-e>4 年以上</span><div class="track"><div class="fill" style="width:0.9%"></div></div><span class="val" data-e>4 · 0.9%</span></div>
+            <div class="row"><span class="lbl" data-e>5 年以上</span><div class="track"><div class="fill" style="width:8.9%"></div></div><span class="val" data-e>40 · 8.9%</span></div>
+            <div class="row"><span class="lbl" data-e>8 年以上</span><div class="track"><div class="fill" style="width:1.6%"></div></div><span class="val" data-e>7 · 1.6%</span></div>
+            <div class="row"><span class="lbl" data-e>10 年以上</span><div class="track"><div class="fill" style="width:0.2%"></div></div><span class="val" data-e>1 · 0.2%</span></div>
+            <div class="row"><span class="lbl" data-e>未标注</span><div class="track"><div class="fill mu" style="width:57.9%"></div></div><span class="val" data-e>259 · 57.9%</span></div>
+          </div>
+          <p class="note reveal" style="--d:.5s" data-e>真正写明年限的 188 个里，<b>3 年以上最多（80 个）</b>；其余 259 个压根没提经验要求。</p>
+          <div class="reveal" style="--d:.62s;margin-top:10px;display:flex;gap:12px;align-items:flex-start">
+            <span class="sw" style="background:var(--brick);margin-top:7px"></span>
+            <p class="note" style="margin:0;font-size:21px;color:var(--ink)" data-e>这里的「经验」绝大多数指<b>通用工作经验</b>，不限定方向；明确写 AI / 大模型 / Agent 开发经验的，只有约 12 个。</p>
+          </div>
+        </div>
+      </div>
+      <div class="pgn">09 / 12</div>
+    </section>
+
+    <!-- ============ 10 学历门槛 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>学历要求</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>有写学历的，几乎都是<b>本科</b></h2>
+        <div class="body">
+          <div class="duo reveal" style="--d:.25s;grid-template-columns:1fr 1fr 1fr">
+            <div class="panel"><div class="pt" data-e>本科</div><div class="pv" data-e>186</div><div class="ps" data-e>有标注里的绝大多数</div></div>
+            <div class="panel alt"><div class="pt" data-e>博士</div><div class="pv" data-e>9</div><div class="ps" data-e>集中在算法/研究</div></div>
+            <div class="panel"><div class="pt" data-e>硕士</div><div class="pv" data-e>2</div><div class="ps" data-e>很少硬性要求</div></div>
+          </div>
+          <p class="note reveal" style="--d:.42s" data-e>另有 250 个岗位没有写学历门槛；想入行，学历不是主要卡点。</p>
+        </div>
+      </div>
+      <div class="pgn">10 / 12</div>
+    </section>
+
+    <!-- ============ 11 三条建议 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad">
+        <span class="kick reveal" data-e><span class="dot"></span>招聘方最常提的三件事</span>
+        <h2 class="h reveal" style="--d:.12s" data-e>想投这类岗，先补齐这三块</h2>
+        <div class="body">
+          <div class="steps reveal" style="--d:.25s">
+            <div class="step"><div class="no">1</div><div class="tx" data-e><b>工程底座</b>：Python 176、Java 128、Go 107，先把一门写熟。</div></div>
+            <div class="step"><div class="no">2</div><div class="tx" data-e><b>大模型应用</b>：RAG 181、编排 139、工具调用 116，是落地绕不开的三件事。</div></div>
+            <div class="step"><div class="no">3</div><div class="tx" data-e><b>效果验证</b>：评测 168、上下文 152、记忆 102，决定你能不能把效果稳住。</div></div>
+          </div>
+          <p class="note reveal" style="--d:.5s" data-e>以上全部来自 JD 词频统计，不是主观建议。</p>
+        </div>
+      </div>
+      <div class="pgn">11 / 12</div>
+    </section>
+
+    <!-- ============ 12 结尾 ============ -->
+    <section class="slide">
+      <div class="grain"></div>
+      <div class="pad" style="justify-content:center">
+        <span class="kick reveal" data-e><span class="dot"></span>最后</span>
+        <h2 class="h reveal" style="--d:.15s;font-size:88px;max-width:1400px" data-e>
+          这份数据，<br>只是<b>一张快照</b>
+        </h2>
+        <p class="note reveal" style="--d:.35s;font-size:30px;color:var(--ink);max-width:1250px" data-e>Agent 岗还在变——今天高频的能力，明天可能被新的范式替代，没人能给出标准答案。</p>
+        <p class="note reveal" style="--d:.5s;font-size:26px" data-e>你觉得，下一波会是什么？评论区聊聊。</p>
+      </div>
+      <div class="pgn">12 / 12</div>
+    </section>
+
+  </main>
+</div>
+
+<!-- 内联编辑控件 -->
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="编辑 (E)">✏️ 编辑</button>
+
+<script>
+/* =========================================================
+   固定 16:9 舞台控制器 + 导航 + 页码 + 内联编辑
+   ========================================================= */
+class SlidePresentation{
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.i=0;
+    this.scale();
+    this.setupNav();
+    this.show(0);
+  }
+  scale(){
+    const f=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);
+      const x=(innerWidth-1920*s)/2, y=(innerHeight-1080*s)/2;
+      this.stage.style.transform=`translate(${x}px,${y}px) scale(${s})`};
+    f();addEventListener('resize',f);
+  }
+  setupNav(){
+    addEventListener('keydown',e=>{
+      if(document.body.classList.contains('editing'))return;
+      if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();this.show(this.i+1)}
+      if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.show(this.i-1)}
+      if(e.key==='Home')this.show(0);
+      if(e.key==='End')this.show(this.slides.length-1);
+    });
+    let sx=null;
+    addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+    addEventListener('touchend',e=>{
+      if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;
+      if(Math.abs(dx)>50)this.show(this.i+(dx<0?1:-1));sx=null;
+    },{passive:true});
+  }
+  show(n){
+    this.i=Math.max(0,Math.min(n,this.slides.length-1));
+    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i)});
+    location.hash='#'+(this.i+1);
+  }
+}
+const deck=new SlidePresentation();
+
+/* ---------- 内联编辑（E 切换；Ctrl/⌘+S 导出） ---------- */
+const toggle=document.getElementById('editToggle');
+const hotzone=document.querySelector('.edit-hotzone');
+let hideT=null;
+const editor={
+  active:false,
+  on(){this.active=true;document.body.classList.add('editing');toggle.classList.add('active');
+    document.querySelectorAll('[data-e]').forEach(el=>el.setAttribute('contenteditable','true'))},
+  off(){this.active=false;document.body.classList.remove('editing');toggle.classList.remove('active');
+    document.querySelectorAll('[data-e]').forEach(el=>el.removeAttribute('contenteditable'))},
+  toggle(){this.active?this.off():this.on()}
+};
+function showBtn(){clearTimeout(hideT);toggle.classList.add('show')}
+function hideBtn(){hideT=setTimeout(()=>{if(!editor.active)toggle.classList.remove('show')},400)}
+hotzone.addEventListener('mouseenter',showBtn);hotzone.addEventListener('mouseleave',hideBtn);
+toggle.addEventListener('mouseenter',()=>clearTimeout(hideT));toggle.addEventListener('mouseleave',hideBtn);
+hotzone.addEventListener('click',()=>editor.toggle());
+toggle.addEventListener('click',()=>editor.toggle());
+addEventListener('keydown',e=>{
+  if((e.key==='e'||e.key==='E')&&!document.querySelector('[contenteditable="true"]:focus')){editor.toggle();}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){
+    e.preventDefault();
+    const html='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+    const blob=new Blob([html],{type:'text/html'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='agent-jobs-deck.html';a.click();
+  }
+});
+</script>
+</body>
+</html>

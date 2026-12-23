@@ -1,0 +1,24 @@
+/* theme: amber-neon — 暖色霓虹（珊瑚 / 橙 / 琥珀） */
+:root{
+  --bg:#120c08;--bg-soft:#1a110b;--surface:#1f1610;--surface-2:#2a1d13;
+  --border:rgba(242,163,65,.22);--border-strong:rgba(255,138,76,.5);
+  --text-1:#fff3e6;--text-2:#e0c3a8;--text-3:#9c7f66;
+  --accent:#ff7a3d;--accent-2:#ffb347;--accent-3:#ff5c7a;
+  --accent-ink:#1a0e06;
+  --good:#ffd166;--warn:#ffb347;--bad:#ff5c7a;
+  --grad:linear-gradient(135deg,#ff5c7a,#ff7a3d 50%,#ffb347);
+  --grad-soft:linear-gradient(135deg,rgba(255,92,122,.18),rgba(255,179,71,.18));
+  --radius:8px;--radius-sm:4px;--radius-lg:12px;
+  --shadow:0 0 0 1px rgba(255,122,61,.35),0 0 24px rgba(255,122,61,.3),0 0 48px rgba(255,179,71,.16);
+  --shadow-lg:0 0 0 1px rgba(255,179,71,.5),0 0 40px rgba(255,179,71,.4),0 0 80px rgba(255,92,122,.28);
+  --font-sans:'Inter','Noto Sans SC',sans-serif;
+  --font-display:'JetBrains Mono','IBM Plex Mono',monospace;
+}
+body{background:
+  radial-gradient(ellipse at 15% 0%,rgba(255,92,122,.20),transparent 60%),
+  radial-gradient(ellipse at 85% 100%,rgba(255,179,71,.18),transparent 60%),
+  #120c08}
+h1.title,h2.title,.h1,.h2{text-shadow:0 0 12px rgba(255,122,61,.55),0 0 30px rgba(255,179,71,.3)}
+.kicker{color:var(--accent-2);text-shadow:0 0 8px rgba(255,179,71,.5)}
+.card{background:rgba(31,22,16,.72);backdrop-filter:blur(8px)}
+.divider-accent{background:var(--grad);box-shadow:0 0 12px var(--accent)}

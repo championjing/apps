@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style C · 砖红拼贴</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* ============ THEME TOKENS (Style C · Collage Ember) ============ */
+:root{
+  --stage-bg:#17110b; --slide-bg:#efe3cc;
+  --paper:#efe3cc; --ink:#231a10; --ink-soft:#6d553a;
+  --brick:#c1442e; --mustard:#d9a441; --forest:#3f5a3a; --tape:rgba(217,164,65,.5);
+  --font-display:'DM Serif Display','Noto Serif SC',serif;
+  --font-body:'Noto Sans SC',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+/* ============ PASTE OF viewport-base.css ============ */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+@media print{html,body{width:1920px;height:auto;overflow:visible;background:#fff}.deck-viewport{position:static;overflow:visible;background:#fff}.deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none}.slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always}.slide:last-child{break-after:auto}.deck-controls{display:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}}
+
+/* ============ SLIDE DESIGN ============ */
+.slide{background:
+  radial-gradient(ellipse at 20% 10%,rgba(217,164,65,.20),transparent 55%),
+  radial-gradient(ellipse at 92% 92%,rgba(193,68,46,.14),transparent 55%),
+  var(--paper)}
+.grain{position:absolute;inset:0;opacity:.45;pointer-events:none;
+  background-image:radial-gradient(rgba(60,40,20,.12) 1px,transparent 1px);background-size:6px 6px}
+.content{position:absolute;inset:120px 140px;display:flex;flex-direction:column;justify-content:center}
+.kicker{display:inline-flex;align-self:flex-start;align-items:center;gap:12px;
+  font-family:var(--font-body);font-weight:700;font-size:24px;color:var(--paper);
+  background:var(--brick);padding:10px 22px;transform:rotate(-2.4deg);letter-spacing:.04em;
+  box-shadow:5px 6px 0 rgba(35,26,16,.9)}
+.kicker .dot{width:10px;height:10px;border-radius:50%;background:var(--mustard)}
+.title{font-family:var(--font-display);font-weight:400;color:var(--ink);
+  font-size:112px;line-height:1.08;letter-spacing:-.01em;margin-top:46px;max-width:1320px}
+.title .mark{position:relative;color:var(--brick);font-style:italic;white-space:nowrap}
+.title .mark::after{content:"";position:absolute;left:-6px;right:-6px;bottom:8px;height:20px;
+  background:var(--mustard);z-index:-1;transform:skewX(-8deg);opacity:.85}
+.stamp{position:absolute;right:150px;bottom:150px;width:330px;height:330px;border-radius:50%;
+  border:5px solid var(--forest);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(239,227,204,.6);transform:rotate(8deg);box-shadow:8px 10px 0 rgba(35,26,16,.12)}
+.stamp .n{font-family:var(--font-display);font-size:150px;line-height:.82;color:var(--forest)}
+.stamp .cap{font-family:var(--font-body);font-weight:700;font-size:22px;color:var(--forest);letter-spacing:.1em;margin-top:10px}
+.tape{position:absolute;width:170px;height:44px;background:var(--tape);top:150px;right:250px;transform:rotate(-6deg);
+  box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.tape::before,.tape::after{content:"";position:absolute;top:0;bottom:0;width:8px;background:rgba(255,255,255,.25)}
+.tape::before{left:6px}.tape::after{right:6px}
+.foot{position:absolute;left:150px;bottom:110px;font-family:var(--font-body);font-weight:700;
+  font-size:22px;color:var(--ink-soft);letter-spacing:.05em}
+/* entrance */
+.anim{opacity:0;transform:translateY(24px);animation:rise .85s cubic-bezier(.16,1,.3,1) forwards}
+.anim.d1{animation-delay:.08s}.anim.d2{animation-delay:.24s}.anim.d3{animation-delay:.5s}.anim.d4{animation-delay:.72s}
+@keyframes rise{to{opacity:1;transform:translateY(0)}}
+.stamp.anim{transform:rotate(8deg) scale(.7);animation:pop .8s .5s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes pop{to{opacity:1;transform:rotate(8deg) scale(1)}}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="deckStage">
+    <section class="slide title-slide active visible">
+      <div class="grain"></div>
+      <div class="tape anim d3"></div>
+      <div class="content">
+        <span class="kicker anim d1"><span class="dot"></span>我扒了 20 家公司 · 2625 个岗位</span>
+        <h1 class="title anim d2">真正在做<span class="mark">大模型 / Agent</span><br>应用的，只有 447 个</h1>
+      </div>
+      <div class="stamp anim d3"><div class="n">447</div><div class="cap">AGENT 应用岗</div></div>
+      <div class="foot anim d4">从字节到 DeepSeek，我一个个岗位翻过去</div>
+    </section>
+  </main>
+</div>
+<script>
+class SlidePresentation{
+  constructor(){this.slides=document.querySelectorAll('.slide');this.stage=document.getElementById('deckStage');this.scale();this.nav()}
+  scale(){const f=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);const x=(innerWidth-1920*s)/2;const y=(innerHeight-1080*s)/2;this.stage.style.transform=`translate(${x}px,${y}px) scale(${s})`};f();addEventListener('resize',f)}
+  nav(){addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key))this.go(1);if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key))this.go(-1)})}
+  go(d){}
+}
+new SlidePresentation();
+</script>
+</body>
+</html>

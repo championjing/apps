@@ -7,6 +7,7 @@ import com.mixva.app.domain.export.ExportInput
 import com.mixva.app.domain.export.ExportOutcome
 
 class ExportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
     override suspend fun doWork(): Result {
         val id = inputData.getLong(KEY_RECORD_ID, -1L)
         val c = (applicationContext as MixVaApp).container
@@ -29,6 +30,11 @@ class ExportWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         return when (outcome) {
             is ExportOutcome.Exported -> {
                 c.recordRepository.markExported(id, outcome.path)
+                WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+                    SaveWorker.uniqueName(record.fileName),
+                    ExistingWorkPolicy.KEEP,
+                    SaveWorker.request(id)
+                )
                 Result.success()
             }
             is ExportOutcome.Failed -> if (outcome.retryable && attempt < 3) {

@@ -64,6 +64,14 @@ class SaveToAlbumUseCaseTest {
         Assert.assertEquals(2, repo.nextSaveAttempt(id))
     }
 
+    @Test fun `album display name uses exported local file name`() = runTest {
+        val id = repo.createDraft("VID_1.mp4", "u", 1, 0, 1)
+        db.recordDao().update(db.recordDao().byId(id)!!.copy(localUri = "/tmp/MixVA_VID_1.mp4"))
+        db.recordDao().setExportState(id, "exported")
+        Assert.assertEquals(SaveResult.Ok, useCase.save(id, "/tmp/MixVA_VID_1.mp4", 10))
+        Assert.assertEquals("MixVA_VID_1.mp4", album.entries.values.first().displayName)
+    }
+
     @Test fun `delete failure enqueues pending deletion`() = runTest {
         val id = exportedWithLocal("keep.mp4")
         files.failDelete = true

@@ -1,866 +1,1666 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>视频封面设计工具</title>
-    <style>
-        /* 加载网络字体 */
-        @font-face {
-            font-family: 'SmileySans';
-            src: url('https://revo-resource.oss-cn-beijing.aliyuncs.com/SmileySans-Oblique.ttf') format('truetype');
-            font-display: swap;
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>封面设计 · 一套物料两版图</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.0/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.0/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.0/900.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.0.0/600.css">
+<style>
+:root{
+  --bg:#e9e6df; --panel:#fbfaf7; --line:#ddd8cd; --ink:#1d1b17;
+  --muted:#8b8578; --accent:#dd2c1e; --radius:10px;
+  --sans:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+#app{display:flex;height:100vh;overflow:hidden}
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+/* ---------- 左栏 ---------- */
+#side{width:352px;flex:0 0 352px;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;overflow-y:auto}
+#side::-webkit-scrollbar{width:8px}
+#side::-webkit-scrollbar-thumb{background:#d5cfc2;border-radius:4px}
+.brand{padding:20px 20px 14px;border-bottom:1px solid var(--line)}
+.brand h1{margin:0;font-size:16px;font-weight:900;letter-spacing:.02em}
+.brand p{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
+.sec{padding:14px 20px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec-title{display:flex;align-items:center;justify-content:space-between;font-size:11px;
+  font-weight:700;color:var(--muted);letter-spacing:.1em;margin-bottom:10px}
 
-        body {
-            font-family: 'Microsoft YaHei', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
+/* 模板 */
+#templates{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tpl{position:relative;border:2px solid transparent;border-radius:8px;overflow:hidden;
+  cursor:pointer;background:#100f0d;transition:border-color .12s,transform .12s}
+.tpl canvas{display:block;width:100%;height:auto}
+.tpl span{position:absolute;left:0;right:0;bottom:0;padding:4px 7px;font-size:10.5px;color:#fff;
+  background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));font-weight:600}
+.tpl:hover{transform:translateY(-1px)}
+.tpl.on{border-color:var(--accent)}
 
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-            overflow: hidden;
-        }
+/* 方向 */
+.seg{display:flex;gap:6px;background:#efece4;padding:3px;border-radius:8px}
+.seg button{flex:1;border:0;background:transparent;padding:7px 0;font-size:12px;font-weight:600;
+  border-radius:6px;cursor:pointer;color:#6d6759;font-family:inherit;transition:.12s}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
 
-        .header {
-            background: linear-gradient(135deg, #ff6b6b, #ffa500);
-            color: white;
-            padding: 20px;
-            text-align: center;
-        }
+/* 标题输入 */
+#titleInput{width:100%;min-height:112px;resize:vertical;border:1px solid var(--line);border-radius:8px;
+  padding:9px 10px;font-family:inherit;font-size:13px;line-height:1.6;color:var(--ink);
+  background:#fff;outline:none}
+#titleInput:focus{border-color:#b9b1a1}
+.hint{font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+.hint.busy{color:#b4551e}
 
-        .header h1 {
-            font-size: 28px;
-            margin-bottom: 5px;
-        }
+/* 逐行 */
+#lines{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.line-row{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);
+  border-radius:7px;padding:5px 7px}
+.line-row .txt{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.line-row .txt.empty{color:#c2bcb0}
+.lv{display:flex;gap:2px}
+.lv button{border:0;background:#f1eee7;color:#7c7668;font-size:10px;font-weight:700;width:20px;height:20px;
+  border-radius:4px;cursor:pointer;font-family:inherit;padding:0}
+.lv button.on{background:var(--ink);color:#fff}
+.mv{border:0;background:transparent;color:#b6b0a3;cursor:pointer;font-size:11px;padding:0 1px;line-height:1}
+.mv:hover{color:var(--ink)}
 
-        .content {
-            display: flex;
-            min-height: 600px;
-        }
+/* 人物 */
+#drop{border:1.5px dashed #cfc9bb;border-radius:9px;padding:14px 10px;text-align:center;cursor:pointer;
+  font-size:11.5px;color:var(--muted);line-height:1.7;background:#fff;transition:.12s}
+#drop:hover,#drop.over{border-color:var(--accent);color:var(--ink);background:#fffaf9}
+#drop b{display:block;font-size:12px;color:var(--ink);margin-bottom:2px}
+#personInfo{display:none;align-items:center;gap:9px;margin-top:9px;background:#fff;
+  border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#personInfo img{width:38px;height:38px;object-fit:contain;border-radius:5px;background:#f4f2ec}
+#personInfo .meta{flex:1;font-size:11px;color:var(--muted);min-width:0}
+#personInfo .meta b{display:block;color:var(--ink);font-size:11.5px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+#personInfo button{border:0;background:#f1eee7;border-radius:5px;font-size:11px;padding:4px 7px;
+  cursor:pointer;font-family:inherit;color:#6d6759}
 
-        .control-panel {
-            width: 300px;
-            padding: 20px;
-            background: #f8f9fa;
-            border-right: 1px solid #e9ecef;
-        }
+/* 导出 */
+.exports{display:flex;flex-direction:column;gap:7px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px;
+  font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;transition:.12s}
+.btn:hover{border-color:#b9b1a1}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.primary:hover{background:#33302a}
+.btn:active{transform:translateY(1px)}
+.btn-row{display:flex;gap:7px}
+.btn-row .btn{flex:1}
 
-        .control-group {
-            margin-bottom: 20px;
-            padding: 15px;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
+/* 图层列表 */
+.mini{border:0;background:#f1eee7;border-radius:5px;font-size:10px;padding:3px 7px;cursor:pointer;
+  color:#6d6759;font-family:inherit;letter-spacing:0;text-transform:none}
+.mini:hover{background:#e8e4da;color:var(--ink)}
+#layers{display:flex;flex-direction:column;gap:4px}
+.layer{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:6px;cursor:pointer;
+  border:1px solid transparent;background:#fff;transition:.1s}
+.layer:hover{border-color:#e3ded1}
+.layer.on{border-color:var(--accent);background:#fff6f4}
+.layer.off .nm{opacity:.38;text-decoration:line-through}
+.layer .sw{width:13px;height:13px;border-radius:4px;border:1px solid rgba(0,0,0,.12);flex:0 0 auto}
+.layer .nm{flex:1;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layer .lb{border:0;background:transparent;color:#a8a294;font-size:11px;cursor:pointer;padding:0 2px;
+  line-height:1;font-family:inherit}
+.layer .lb:hover{color:var(--ink)}
+.layer .lb:disabled{opacity:.25;cursor:default}
 
-        .control-group h3 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 14px;
-            font-weight: 600;
-        }
+/* ---------- 预览 ---------- */
+#stage{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+#stageInner{flex:1;display:flex;align-items:center;justify-content:center;padding:28px;min-height:0}
+#canvasWrap{position:relative;box-shadow:0 18px 44px rgba(40,32,20,.22);line-height:0}
+#preview{display:block;cursor:default;touch-action:none}
+#preview.dragging{cursor:grabbing}
+#preview.over-person{cursor:grab}
 
-        .form-group {
-            margin-bottom: 15px;
-        }
+#floatbar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);
+  background:rgba(24,22,18,.93);color:#fff;border-radius:10px;padding:9px 14px;display:flex;
+  align-items:center;gap:12px;font-size:11.5px;opacity:0;pointer-events:none;transition:.16s;
+  backdrop-filter:blur(8px);z-index:20;white-space:nowrap}
+#floatbar.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+#floatbar label{opacity:.72}
+#floatbar input[type=range]{width:104px;accent-color:#fff;height:3px}
+#floatbar .val{width:42px;text-align:right;font-variant-numeric:tabular-nums;opacity:.9}
+#floatbar button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:6px;
+  padding:4px 8px;font-size:11px;cursor:pointer;font-family:inherit}
+#floatbar button:hover{background:rgba(255,255,255,.26)}
 
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            color: #555;
-            font-size: 12px;
-        }
+#stageTop{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:14px;
+  font-size:11px;color:#9a9384;pointer-events:none;z-index:5;font-variant-numeric:tabular-nums}
+#stageTop b{color:#6d6759;font-weight:600}
 
-        .form-group input, .form-group select {
-            width: 100%;
-            padding: 8px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-size: 14px;
-        }
+#toast{position:fixed;top:22px;left:50%;transform:translateX(-50%) translateY(-16px);background:#1d1b17;
+  color:#fff;padding:9px 16px;border-radius:8px;font-size:12px;opacity:0;pointer-events:none;
+  transition:.2s;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-        .form-group input[type="color"] {
-            height: 40px;
-            padding: 2px;
-        }
-
-        .form-group input[type="range"] {
-            margin-top: 5px;
-        }
-
-        .font-options {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-
-        .preview-area {
-            flex: 1;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .preview-container {
-            background: #f5f5f5;
-            border-radius: 10px;
-            padding: 20px;
-            text-align: center;
-        }
-
-        .preview-container h3 {
-            margin-bottom: 15px;
-            color: #333;
-        }
-
-        .preview-canvas {
-            position: relative;
-            margin: 0 auto;
-            border: 2px solid #333;
-            border-radius: 8px;
-            overflow: hidden;
-            background: #000;
-        }
-
-        .horizontal-preview {
-            width: 480px;
-            height: 360px;
-        }
-
-        .vertical-preview {
-            width: 270px;
-            height: 480px;
-        }
-
-        .vertical-preview.ratio-3-4 {
-            width: 360px;
-            height: 480px;
-        }
-
-        .canvas-content {
-            width: 100%;
-            height: 100%;
-            position: relative;
-            background-size: cover;
-            background-position: center;
-            background-repeat: no-repeat;
-        }
-
-        .text-overlay {
-            position: absolute;
-            width: calc(100% - 40px);
-            text-align: center;
-            z-index: 10;
-            transition: all 0.3s ease;
-        }
-
-        .title-text, .subtitle-text {
-            display: block;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
-            line-height: 1.5;
-            margin: 7.5px 0;
-        }
-
-        .safety-lines {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            right: 10px;
-            bottom: 10px;
-            border: 1px dashed rgba(255,255,255,0.8);
-            pointer-events: none;
-            z-index: 5;
-        }
-
-        .file-input-container {
-            position: relative;
-            display: inline-block;
-        }
-
-        .file-input {
-            position: absolute;
-            opacity: 0;
-            width: 100%;
-            height: 100%;
-            cursor: pointer;
-        }
-
-        .file-input-button {
-            display: inline-block;
-            padding: 10px 20px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            color: white;
-            border-radius: 5px;
-            cursor: pointer;
-            text-align: center;
-            transition: all 0.3s ease;
-        }
-
-        .file-input-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }
-
-        .save-button {
-            width: 100%;
-            padding: 12px;
-            background: linear-gradient(135deg, #ff6b6b, #ffa500);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            margin-top: 10px;
-        }
-
-        .save-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(255,107,107,0.3);
-        }
-
-        .order-controls {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .order-controls input[type="radio"] {
-            margin-right: 5px;
-        }
-
-        .order-controls label {
-            font-size: 12px;
-            cursor: pointer;
-        }
-    </style>
+@media (max-width:900px){
+  #app{flex-direction:column}
+  #side{width:100%;flex:0 0 auto;max-height:46vh;border-right:0;border-bottom:1px solid var(--line)}
+  #templates{grid-template-columns:repeat(4,1fr)}
+  #stageInner{padding:14px}
+}
+</style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🎨 视频封面设计工具</h1>
-            <p>轻松制作专业的视频封面</p>
-        </div>
-        
-        <div class="content">
-            <div class="control-panel">
-                <div class="control-group">
-                    <h3>📐 画面比例</h3>
-                    <div class="form-group">
-                        <label>竖屏比例</label>
-                        <select id="verticalRatio">
-                            <option value="3:4" selected>3:4 (标准)</option>
-                            <option value="9:16">9:16 (手机)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>📝 文字内容</h3>
-                    <div class="form-group">
-                        <label>主标题</label>
-                        <input type="text" id="titleText" placeholder="输入主标题" value="视频标题">
-                    </div>
-                    <div class="form-group">
-                        <label>副标题</label>
-                        <input type="text" id="subtitleText" placeholder="输入副标题" value="副标题内容">
-                    </div>
-                    <div class="form-group">
-                        <label>文字顺序</label>
-                        <div class="order-controls">
-                            <label><input type="radio" name="textOrder" value="title-first" checked> 主标题在上</label>
-                            <label><input type="radio" name="textOrder" value="subtitle-first"> 副标题在上</label>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>🎨 样式设置</h3>
-                    <div class="font-options">
-                        <div class="form-group">
-                            <label>字体</label>
-                            <select id="fontFamily">
-                                <option value="SmileySans" selected>得意黑</option>
-                                <option value="Microsoft YaHei">微软雅黑</option>
-                                <option value="SimHei">黑体</option>
-                                <option value="Arial">Arial</option>
-                                <option value="Georgia">Georgia</option>
-                                <option value="Times New Roman">Times New Roman</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>文字颜色</label>
-                            <input type="color" id="textColor" value="#FFA500">
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>主标题大小: <span id="titleSizeValue">30</span>px</label>
-                        <input type="range" id="titleSize" min="12" max="48" value="30">
-                    </div>
-                    <div class="form-group">
-                        <label>副标题大小: <span id="subtitleSizeValue">24</span>px</label>
-                        <input type="range" id="subtitleSize" min="10" max="36" value="20">
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>📍 位置调节</h3>
-                    <div class="form-group">
-                        <label>垂直位置: <span id="verticalPosValue">顶部</span></label>
-                        <select id="verticalPosition">
-                            <option value="top" selected>顶部</option>
-                            <option value="upper-center">中上</option>
-                            <option value="center">居中</option>
-                            <option value="bottom">底部</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>水平位置: <span id="horizontalPosValue">居中</span></label>
-                        <select id="horizontalPosition">
-                            <option value="left">左对齐</option>
-                            <option value="center" selected>居中</option>
-                            <option value="right">右对齐</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>上下偏移: <span id="verticalOffsetValue">0</span>px</label>
-                        <input type="range" id="verticalOffset" min="-100" max="100" value="0">
-                    </div>
-                    <div class="form-group">
-                        <label>左右偏移: <span id="horizontalOffsetValue">0</span>px</label>
-                        <input type="range" id="horizontalOffset" min="-100" max="100" value="0">
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>🖼️ 背景图片</h3>
-                    <div class="file-input-container">
-                        <input type="file" id="backgroundImage" class="file-input" accept="image/*">
-                        <div class="file-input-button">选择背景图片</div>
-                    </div>
-                </div>
-
-                <div class="control-group">
-                    <h3>💾 保存图片</h3>
-                    <button class="save-button" onclick="saveHorizontalImage()">保存横版封面</button>
-                    <button class="save-button" onclick="saveVerticalImage()">保存竖版封面</button>
-                </div>
-            </div>
-
-            <div class="preview-area">
-                <div class="preview-container">
-                    <h3>🖥️ 横屏预览 (4:3)</h3>
-                    <div class="preview-canvas horizontal-preview" id="horizontalPreview">
-                        <div class="canvas-content" id="horizontalContent">
-                            <div class="safety-lines"></div>
-                            <div class="text-overlay" id="horizontalTextOverlay">
-                                <span class="title-text" id="horizontalTitle">视频标题</span>
-                                <span class="subtitle-text" id="horizontalSubtitle">副标题内容</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="preview-container">
-                    <h3 id="verticalPreviewTitle">📱 竖屏预览 (9:16)</h3>
-                    <div class="preview-canvas vertical-preview" id="verticalPreview">
-                        <div class="canvas-content" id="verticalContent">
-                            <div class="safety-lines"></div>
-                            <div class="text-overlay" id="verticalTextOverlay">
-                                <span class="title-text" id="verticalTitle">视频标题</span>
-                                <span class="subtitle-text" id="verticalSubtitle">副标题内容</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<div id="app">
+  <aside id="side">
+    <div class="brand">
+      <h1>封面设计</h1>
+      <p>一套物料 · 同时出 3:4 与 4:3 两版</p>
     </div>
 
-    <script>
-        // 获取DOM元素
-        const titleTextInput = document.getElementById('titleText');
-        const subtitleTextInput = document.getElementById('subtitleText');
-        const fontFamilySelect = document.getElementById('fontFamily');
-        const textColorInput = document.getElementById('textColor');
-        const titleSizeInput = document.getElementById('titleSize');
-        const subtitleSizeInput = document.getElementById('subtitleSize');
-        const backgroundImageInput = document.getElementById('backgroundImage');
-        const textOrderInputs = document.querySelectorAll('input[name="textOrder"]');
-        const verticalRatioSelect = document.getElementById('verticalRatio');
-        const verticalPreviewTitle = document.getElementById('verticalPreviewTitle');
-        
-        // 位置控制元素
-        const verticalPositionSelect = document.getElementById('verticalPosition');
-        const horizontalPositionSelect = document.getElementById('horizontalPosition');
-        const verticalOffsetInput = document.getElementById('verticalOffset');
-        const horizontalOffsetInput = document.getElementById('horizontalOffset');
+    <div class="sec">
+      <div class="sec-title"><span>模板</span></div>
+      <div id="templates"></div>
+    </div>
 
-        // 预览元素
-        const horizontalTitle = document.getElementById('horizontalTitle');
-        const horizontalSubtitle = document.getElementById('horizontalSubtitle');
-        const verticalTitle = document.getElementById('verticalTitle');
-        const verticalSubtitle = document.getElementById('verticalSubtitle');
-        const horizontalContent = document.getElementById('horizontalContent');
-        const verticalContent = document.getElementById('verticalContent');
-        const horizontalTextOverlay = document.getElementById('horizontalTextOverlay');
-        const verticalTextOverlay = document.getElementById('verticalTextOverlay');
+    <div class="sec">
+      <div class="sec-title"><span>图层</span><button id="layerReset" class="mini">重置</button></div>
+      <div id="layers"></div>
+    </div>
 
-        // 大小显示元素
-        const titleSizeValue = document.getElementById('titleSizeValue');
-        const subtitleSizeValue = document.getElementById('subtitleSizeValue');
-        
-        // 位置显示元素
-        const verticalPosValue = document.getElementById('verticalPosValue');
-        const horizontalPosValue = document.getElementById('horizontalPosValue');
-        const verticalOffsetValue = document.getElementById('verticalOffsetValue');
-        const horizontalOffsetValue = document.getElementById('horizontalOffsetValue');
-        
-        // 保存设置变量（保留用于兼容性）
-        let useCustomSave = false;
+    <div class="sec">
+      <div class="sec-title"><span>尺寸</span></div>
+      <div class="seg" id="orientation">
+        <button data-o="portrait">竖版 3:4</button>
+        <button data-o="landscape">横版 4:3</button>
+      </div>
+    </div>
 
-        // 更新竖屏比例
-        function updateVerticalRatio() {
-            const ratio = verticalRatioSelect.value;
-            const verticalPreview = document.getElementById('verticalPreview');
-            
-            if (ratio === '3:4') {
-                verticalPreview.classList.add('ratio-3-4');
-                verticalPreviewTitle.textContent = '📱 竖屏预览 (3:4)';
-            } else {
-                verticalPreview.classList.remove('ratio-3-4');
-                verticalPreviewTitle.textContent = '📱 竖屏预览 (9:16)';
-            }
+    <div class="sec">
+      <div class="sec-title"><span>标题</span><span style="letter-spacing:0;font-weight:400;text-transform:none">回车分行</span></div>
+      <textarea id="titleInput" spellcheck="false" placeholder="清华博士生&#10;做自媒体两年&#10;收入&#10;公开"></textarea>
+      <div class="hint">每行可选字号档位：S 小字说明 / M 中号 / L 超大关键词。≤4 字的行默认 L。</div>
+      <div id="lines"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>人物图</span><span id="personNameHint" style="letter-spacing:0;font-weight:400;text-transform:none"></span></div>
+      <div id="drop">
+        <b>拖入或被点击选择透明 PNG</b>
+        需要在别处先抠好背景
+      </div>
+      <div id="personInfo">
+        <img id="personThumb" alt="">
+        <div class="meta"><b id="personName"></b><span id="personSize"></span></div>
+        <button id="personRemove">移除</button>
+      </div>
+      <div class="hint" id="cutoutHint" style="margin-top:8px"></div>
+      <input type="file" id="fileInput" accept="image/png,image/webp,image/*" hidden>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>导出</span></div>
+      <div class="exports">
+        <button class="btn primary" id="exportBoth">导出两版 → 选文件夹</button>
+        <div class="btn-row">
+          <button class="btn" id="exportPortrait">仅竖版</button>
+          <button class="btn" id="exportLandscape">仅横版</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <div id="stageTop"></div>
+    <div id="stageInner">
+      <div id="canvasWrap"><canvas id="preview"></canvas></div>
+    </div>
+    <div id="floatbar">
+      <span id="fbLabel" style="opacity:.9;font-weight:600;max-width:96px;overflow:hidden;text-overflow:ellipsis"></span>
+      <label>缩放</label>
+      <input type="range" id="fbScale" min="15" max="400" value="100">
+      <span class="val" id="fbScaleVal">100%</span>
+      <label>旋转</label>
+      <input type="range" id="fbRot" min="-180" max="180" value="0">
+      <span class="val" id="fbRotVal">0°</span>
+      <button id="fbReset">重置</button>
+      <button id="fbClose">×</button>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1. 常量与字体
+   ============================================================ */
+const SIZES = {
+  portrait:  { w: 1242, h: 1660 },
+  landscape: { w: 1660, h: 1242 }
+};
+const FONTS = {
+  sans:  '"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+  serif: '"Noto Serif SC","Songti SC","STSong",serif'
+};
+const LEVEL_NAME = { S: '小', M: '中', L: '大' };
+
+const LS_KEY = 'coverdesign.state.v2';
+
+/* ============================================================
+   2. 模板数据（归一化坐标；字号基于短边 1242 的 px）
+   ============================================================ */
+const RED_BLOB = 'M 3,7 L 21,1 L 45,5 L 63,0 L 80,4 L 93,3 L 90,21 L 99,34 L 92,48 ' +
+                 'L 100,62 L 94,76 L 98,90 L 95,99 L 74,94 L 57,99 L 38,94 L 19,99 ' +
+                 'L 4,93 L 9,79 L 1,66 L 8,51 L 2,37 L 10,24 L 1,14 Z';
+const BLOCK = 'M -1.5,-1.5 L 101,-0.5 L 101,101 L -0.5,101 Z';
+
+const TEMPLATES = [
+  {
+    id: 'red-black', name: '红黑冲击',
+    levels: { S:{size:46,weight:700,lh:1.30}, M:{size:88,weight:900,lh:1.06}, L:{size:300,weight:900,lh:0.90} },
+    layers: [
+      { type:'bg', fill:'#f3ece0', texture:'paper' },
+      { type:'path', name:'红色块', d:RED_BLOB, fill:'#dd2c1e', opacity:1,
+        geo:{ portrait:{x:-0.14,y:0.14,w:0.58,h:0.80,rotate:-2},
+              landscape:{x:-0.10,y:0.00,w:0.56,h:1.00,rotate:-1.5} } },
+      { type:'person', anchor:'bottom',
+        geo:{ portrait:{x:0.00,y:0.34,w:0.54,h:0.66},
+              landscape:{x:0.00,y:0.02,w:0.46,h:0.98} } },
+      { type:'title', font:'sans', color:'#111111', align:'center', valign:'top', track:-0.045,
+        geo:{ portrait:{x:0.38,y:0.05,w:0.60,h:0.64},
+              landscape:{x:0.40,y:0.04,w:0.58,h:0.74} } }
+    ]
+  },
+  {
+    id: 'editorial', name: '杂志留白',
+    levels: { S:{size:36,weight:400,lh:1.58}, M:{size:66,weight:600,lh:1.26}, L:{size:156,weight:600,lh:1.04} },
+    layers: [
+      { type:'bg', fill:'#fbf7ee' },
+      { type:'title', font:'serif', color:'#16130f', align:'left', valign:'middle', track:-0.01,
+        geo:{ portrait:{x:0.10,y:0.10,w:0.80,h:0.40},
+              landscape:{x:0.07,y:0.10,w:0.50,h:0.70} } },
+      { type:'line', name:'分割线', stroke:'#16130f', width:2,
+        geo:{ portrait:{x1:0.10,y1:0.53,x2:0.90,y2:0.525},
+              landscape:{x1:0.07,y1:0.855,x2:0.56,y2:0.855} } },
+      { type:'person', anchor:'bottom',
+        geo:{ portrait:{x:0.52,y:0.57,w:0.44,h:0.43},
+              landscape:{x:0.63,y:0.16,w:0.34,h:0.84} } }
+    ]
+  },
+  {
+    id: 'duotone', name: '双色块',
+    levels: { S:{size:42,weight:700,lh:1.32}, M:{size:82,weight:900,lh:1.06}, L:{size:232,weight:900,lh:0.92} },
+    layers: [
+      { type:'bg', fill:'#101010' },
+      { type:'path', name:'黄色块', d:BLOCK, fill:'#f2cf16',
+        geo:{ portrait:{x:0,y:0.50,w:1,h:0.50},
+              landscape:{x:0.52,y:0,w:0.48,h:1} } },
+      { type:'title', font:'sans', color:'#ffffff', align:'left', valign:'middle', track:-0.03,
+        geo:{ portrait:{x:0.07,y:0.06,w:0.86,h:0.44},
+              landscape:{x:0.05,y:0.10,w:0.44,h:0.80} } },
+      { type:'person', anchor:'bottom',
+        geo:{ portrait:{x:0.42,y:0.50,w:0.54,h:0.50},
+              landscape:{x:0.44,y:0.24,w:0.50,h:0.76} } }
+    ]
+  },
+  {
+    id: 'neon', name: '深色霓虹',
+    levels: { S:{size:40,weight:400,lh:1.48}, M:{size:80,weight:900,lh:1.10}, L:{size:240,weight:900,lh:0.92} },
+    layers: [
+      { type:'bg', gradient:{ from:'#0d1026', to:'#3a1750' } },
+      { type:'title', font:'sans', color:'#7cffcb', align:'center', valign:'top', glow:'#22ffa7', track:-0.02,
+        geo:{ portrait:{x:0.06,y:0.07,w:0.88,h:0.52},
+              landscape:{x:0.05,y:0.05,w:0.90,h:0.40} } },
+      { type:'person', anchor:'bottom',
+        geo:{ portrait:{x:0.16,y:0.47,w:0.68,h:0.53},
+              landscape:{x:0.26,y:0.44,w:0.48,h:0.56} } }
+    ]
+  }
+];
+
+/* ============================================================
+   3. 状态
+   ============================================================ */
+const defaultState = () => ({
+  templateId: 'red-black',
+  orientation: 'portrait',
+  lines: [
+    { text: '清华博士生', level: 'M' },
+    { text: '做自媒体两年', level: 'M' },
+    { text: '收入', level: 'L' },
+    { text: '公开', level: 'L' }
+  ],
+  tpl: {}
+});
+
+const ZERO_ADJ = { dx: 0, dy: 0, scale: 1, rotate: 0 };
+
+function tplStateFor(tid, create) {
+  if (!state.tpl[tid]) {
+    const tpl = TEMPLATES.find(t => t.id === tid);
+    if (!create) {
+      return {
+        order: tpl ? tpl.layers.map((_, i) => i) : [],
+        hidden: {},
+        adjust: { portrait: {}, landscape: {} }
+      };
+    }
+    state.tpl[tid] = {
+      order: tpl ? tpl.layers.map((_, i) => i) : [],
+      hidden: {},
+      adjust: { portrait: {}, landscape: {} }
+    };
+  }
+  const ts = state.tpl[tid];
+  if (!Array.isArray(ts.order)) ts.order = (TEMPLATES.find(t => t.id === tid) || { layers: [] }).layers.map((_, i) => i);
+  if (!ts.hidden) ts.hidden = {};
+  if (!ts.adjust) ts.adjust = { portrait: {}, landscape: {} };
+  if (!ts.adjust.portrait) ts.adjust.portrait = {};
+  if (!ts.adjust.landscape) ts.adjust.landscape = {};
+  return ts;
+}
+
+function getAdj(li) {
+  const ts = tplStateFor(state.templateId, true);
+  const o = state.orientation;
+  if (!ts.adjust[o][li]) ts.adjust[o][li] = { dx: 0, dy: 0, scale: 1, rotate: 0 };
+  return ts.adjust[o][li];
+}
+
+function layerName(layer) {
+  if (layer.name) return layer.name;
+  switch (layer.type) {
+    case 'bg': return '背景';
+    case 'path': return '色块';
+    case 'line': return '分割线';
+    case 'person': return '人物图';
+    case 'title': return '标题文字';
+  }
+  return '图层';
+}
+
+function layerSwatch(layer) {
+  if (layer.type === 'bg') return layer.gradient ? layer.gradient.from : (layer.fill || '#eee');
+  if (layer.type === 'path') return layer.fill || '#ccc';
+  if (layer.type === 'line') return layer.stroke || '#000';
+  if (layer.type === 'person') return '#8b93a8';
+  if (layer.type === 'title') return layer.color || '#111';
+  return '#ccc';
+}
+
+let state = defaultState();
+let person = null;              // ImageBitmap
+let personMeta = null;          // { name, width, height }
+let dirHandle = null;
+let previewScale = 0.5;
+let layout = { hits: {}, shrink: 1, sel: null };
+let drag = null;
+let selected = null;
+
+const $ = (s) => document.querySelector(s);
+const preview = $('#preview');
+const pctx = preview.getContext('2d');
+
+/* ============================================================
+   4. 渲染引擎
+   ============================================================ */
+let paperTile = null;
+function getPaperTile() {
+  if (paperTile) return paperTile;
+  const s = 180;
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  const x = c.getContext('2d');
+  const img = x.createImageData(s, s);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 150 + Math.random() * 105;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = Math.random() * 46;
+  }
+  x.putImageData(img, 0, 0);
+  paperTile = c;
+  return c;
+}
+
+function paintBg(ctx, layer, W, H) {
+  if (layer.gradient) {
+    const g = ctx.createLinearGradient(0, 0, W * 0.6, H);
+    g.addColorStop(0, layer.gradient.from);
+    g.addColorStop(1, layer.gradient.to);
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = layer.fill || '#fff';
+  }
+  ctx.fillRect(0, 0, W, H);
+  if (layer.texture === 'paper') {
+    const pat = ctx.createPattern(getPaperTile(), 'repeat');
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
+function geoBox(layer, geo) {
+  if (layer.type === 'line') {
+    const x1 = geo.x1, y1 = geo.y1, x2 = geo.x2, y2 = geo.y2;
+    return { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+  }
+  return { cx: geo.x + geo.w / 2, cy: geo.y + geo.h / 2, w: geo.w, h: geo.h };
+}
+
+function withLayerTransform(ctx, layer, geo, adj, W, H, fn) {
+  const b = geoBox(layer, geo);
+  const a = adj || ZERO_ADJ;
+  ctx.save();
+  ctx.translate((b.cx + (a.dx || 0)) * W, (b.cy + (a.dy || 0)) * H);
+  if (a.rotate) ctx.rotate(a.rotate * Math.PI / 180);
+  const sc = a.scale || 1;
+  if (sc !== 1) ctx.scale(sc, sc);
+  ctx.translate(-b.cx * W, -b.cy * H);
+  fn();
+  ctx.restore();
+}
+
+function paintPath(ctx, layer, geo, W, H) {
+  const x = geo.x * W, y = geo.y * H, w = geo.w * W, h = geo.h * H;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  if (geo.rotate) ctx.rotate(geo.rotate * Math.PI / 180);
+  ctx.scale(w / 100, h / 100);
+  ctx.translate(-50, -50);
+  if (layer.opacity != null) ctx.globalAlpha = layer.opacity;
+  ctx.fillStyle = layer.fill;
+  ctx.fill(new Path2D(layer.d));
+  ctx.restore();
+}
+
+function paintLine(ctx, layer, geo, W, H) {
+  ctx.save();
+  ctx.strokeStyle = layer.stroke || '#000';
+  ctx.lineWidth = layer.width || 2;
+  ctx.beginPath();
+  ctx.moveTo(geo.x1 * W, geo.y1 * H);
+  ctx.lineTo(geo.x2 * W, geo.y2 * H);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function paintPerson(ctx, layer, geo, W, H, out) {
+  const bx = geo.x * W, by = geo.y * H, bw = geo.w * W, bh = geo.h * H;
+
+  if (!person) {
+    ctx.save();
+    ctx.setLineDash([20, 16]);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(120,115,105,.24)';
+    ctx.strokeRect(bx + 2, by + 2, bw - 4, bh - 4);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(120,115,105,.40)';
+    ctx.font = `700 ${Math.round(Math.min(bw, bh) * 0.06)}px ${FONTS.sans}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('拖入透明 PNG 人物图', bx + bw / 2, by + bh / 2);
+    ctx.restore();
+    return;
+  }
+
+  const fit = Math.min(bw / person.width, bh / person.height);
+  const dw = person.width * fit, dh = person.height * fit;
+  const dx = bx + (bw - dw) / 2;
+  const dy = layer.anchor === 'center' ? by + (bh - dh) / 2 : by + bh - dh;
+  ctx.save();
+  ctx.drawImage(person, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+function paintTitle(ctx, layer, geo, W, H, tpl, out) {
+  const lines = state.lines.filter(l => l.text.trim());
+  if (!lines.length) return;
+
+  const bx = geo.x * W, by = geo.y * H, bw = geo.w * W, bh = geo.h * H;
+  const align = layer.align || 'left';
+  const valign = layer.valign || 'middle';
+  const fam = FONTS[layer.font] || FONTS.sans;
+
+  const items = [];
+  let minRatio = 1;
+  for (const ln of lines) {
+    const lv = tpl.levels[ln.level] || tpl.levels.M;
+    let size = lv.size;
+    ctx.font = `${lv.weight} ${size}px ${fam}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = ((layer.track || 0) * size) + 'px';
+    const mw = ctx.measureText(ln.text).width;
+    if (mw > bw && mw > 0) {
+      const r = bw / mw;
+      minRatio = Math.min(minRatio, r);
+      size *= r;
+    }
+    items.push({ text: ln.text, size, weight: lv.weight, lh: lv.lh });
+  }
+
+  let total = items.reduce((s, i) => s + i.size * i.lh, 0);
+  if (total > bh && total > 0) {
+    const r = bh / total;
+    minRatio = Math.min(minRatio, r);
+    items.forEach(i => i.size *= r);
+    total = bh;
+  }
+
+  let cy = by + (valign === 'top' ? 0 : valign === 'bottom' ? bh - total : (bh - total) / 2);
+  const startCy = cy;
+
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = align === 'center' ? 'center' : align === 'right' ? 'right' : 'left';
+  const cx = align === 'center' ? bx + bw / 2 : align === 'right' ? bx + bw : bx;
+  if (layer.glow) { ctx.shadowColor = layer.glow; ctx.shadowBlur = 28; }
+
+  let maxW = 0;
+  for (const it of items) {
+    const lh = it.size * it.lh;
+    ctx.font = `${it.weight} ${it.size}px ${fam}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = ((layer.track || 0) * it.size) + 'px';
+    ctx.fillStyle = layer.color || '#111';
+    maxW = Math.max(maxW, ctx.measureText(it.text).width);
+    ctx.fillText(it.text, cx, cy + lh / 2);
+    cy += lh;
+  }
+  ctx.restore();
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+
+  const hx = align === 'center' ? cx - maxW / 2 : align === 'right' ? cx - maxW : cx;
+  out.titleBox = { cx: hx + maxW / 2, cy: startCy + total / 2, w: maxW, h: total };
+  out.shrink = minRatio;
+}
+
+function computeHit(layer, geo, adj, W, H, out) {
+  const b = geoBox(layer, geo);
+  let content;
+  if (layer.type === 'title' && out.titleBox) {
+    content = out.titleBox;
+  } else {
+    content = { cx: b.cx * W, cy: b.cy * H, w: b.w * W, h: b.h * H };
+  }
+  const s = adj.scale || 1;
+  const r = (adj.rotate || 0) * Math.PI / 180;
+  const ax = b.cx * W, ay = b.cy * H;
+  const vx = (content.cx - ax) * s;
+  const vy = (content.cy - ay) * s;
+  const cx = ax + (adj.dx || 0) * W + vx * Math.cos(r) - vy * Math.sin(r);
+  const cy = ay + (adj.dy || 0) * H + vx * Math.sin(r) + vy * Math.cos(r);
+  let w = content.w * s, h = content.h * s;
+  if (layer.type === 'line') { w = Math.max(w, 28); h = Math.max(h, 28); }
+  return { cx, cy, w, h, rot: r };
+}
+
+function renderTo(canvas, orientation, scale, opts) {
+  const base = SIZES[orientation];
+  const W = base.w, H = base.h;
+  canvas.width = Math.max(1, Math.round(W * scale));
+  canvas.height = Math.max(1, Math.round(H * scale));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.imageSmoothingQuality = 'high';
+
+  const tplId = (opts && opts.tplId) || state.templateId;
+  const tpl = TEMPLATES.find(t => t.id === tplId) || TEMPLATES[0];
+  const ts = tplStateFor(tpl.id, false);
+  const order = (Array.isArray(ts.order) && ts.order.length ? ts.order.slice() : tpl.layers.map((_, i) => i));
+  const hidden = ts.hidden || {};
+  const adjAll = (ts.adjust && ts.adjust[orientation]) || {};
+  const out = { hits: {}, shrink: 1, titleBox: null };
+
+  for (const li of order) {
+    if (hidden[li]) continue;
+    const layer = tpl.layers[li];
+    if (!layer) continue;
+    if (layer.type === 'bg') { paintBg(ctx, layer, W, H); continue; }
+    const geo = layer.geo && layer.geo[orientation];
+    if (!geo) continue;
+    const adj = adjAll[li] || ZERO_ADJ;
+    out.titleBox = null;
+    if (layer.type === 'path') {
+      withLayerTransform(ctx, layer, geo, adj, W, H, () => paintPath(ctx, layer, geo, W, H));
+    } else if (layer.type === 'line') {
+      withLayerTransform(ctx, layer, geo, adj, W, H, () => paintLine(ctx, layer, geo, W, H));
+    } else if (layer.type === 'person') {
+      withLayerTransform(ctx, layer, geo, adj, W, H, () => paintPerson(ctx, layer, geo, W, H, out));
+    } else if (layer.type === 'title') {
+      withLayerTransform(ctx, layer, geo, adj, W, H, () => paintTitle(ctx, layer, geo, W, H, tpl, out));
+    }
+    out.hits[li] = computeHit(layer, geo, adj, W, H, out);
+  }
+  return out;
+}
+
+/* ============================================================
+   5. 预览与布局
+   ============================================================ */
+function fitPreview() {
+  const wrap = $('#stageInner');
+  const base = SIZES[state.orientation];
+  const availW = Math.max(120, wrap.clientWidth - 56);
+  const availH = Math.max(120, wrap.clientHeight - 56);
+  const k = Math.min(availW / base.w, availH / base.h, 1);
+  previewScale = k;
+  preview.style.width = Math.round(base.w * k) + 'px';
+  preview.style.height = Math.round(base.h * k) + 'px';
+}
+
+let rafId = 0;
+function requestRender() {
+  if (rafId) return;
+  rafId = requestAnimationFrame(() => {
+    rafId = 0;
+    drawPreview();
+  });
+}
+
+function drawPreview() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const scale = Math.min(previewScale * dpr, 1);
+  layout = renderTo(preview, state.orientation, scale);
+  layout.sel = null;
+  if (selected != null && layout.hits[selected]) {
+    layout.sel = drawSelectionOverlay(layout.hits[selected], scale);
+  }
+  updateStageTop();
+}
+
+function drawSelectionOverlay(hit, scale) {
+  const ctx = preview.getContext('2d');
+  const w = Math.max(hit.w, 40), hh = Math.max(hit.h, 40);
+  const lw = 2 / scale;
+  const hs = 6 / scale;
+  const rotY = -hh / 2 - 30 / scale;
+
+  ctx.save();
+  ctx.translate(hit.cx, hit.cy);
+  ctx.rotate(hit.rot || 0);
+  ctx.strokeStyle = '#2f6fed';
+  ctx.lineWidth = lw;
+  ctx.setLineDash([9 / scale, 6 / scale]);
+  ctx.strokeRect(-w / 2, -hh / 2, w, hh);
+  ctx.setLineDash([]);
+
+  const corners = [[-w / 2, -hh / 2], [w / 2, -hh / 2], [w / 2, hh / 2], [-w / 2, hh / 2]];
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#2f6fed';
+  for (const [x, y] of corners) {
+    ctx.beginPath();
+    ctx.arc(x, y, hs, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, -hh / 2);
+  ctx.lineTo(0, rotY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, rotY, hs, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  const cos = Math.cos(hit.rot || 0), sin = Math.sin(hit.rot || 0);
+  const toBase = (x, y) => ({ x: hit.cx + x * cos - y * sin, y: hit.cy + x * sin + y * cos });
+  const pts = corners.map(([x, y]) => ({ ...toBase(x, y), kind: 'scale' }));
+  pts.push({ ...toBase(0, rotY), kind: 'rotate' });
+  return { cx: hit.cx, cy: hit.cy, w, h: hh, rot: hit.rot || 0, handles: pts };
+}
+
+function updateStageTop() {
+  const base = SIZES[state.orientation];
+  const tpl = TEMPLATES.find(t => t.id === state.templateId);
+  const shrink = layout.shrink != null ? layout.shrink : 1;
+  let html = `<span><b>${base.w}×${base.h}</b></span><span>${tpl ? tpl.name : ''}</span>`;
+  if (shrink < 0.995) html += `<span>文字自动适配 <b>${Math.round(shrink * 100)}%</b></span>`;
+  $('#stageTop').innerHTML = html;
+}
+
+/* ============================================================
+   6. 模板缩略图
+   ============================================================ */
+function drawThumbs() {
+  document.querySelectorAll('#templates .tpl').forEach(card => {
+    const id = card.dataset.id;
+    const cv = card.querySelector('canvas');
+    renderTo(cv, 'landscape', 0.16, { tplId: id });
+  });
+}
+
+function buildTemplateCards() {
+  const host = $('#templates');
+  host.innerHTML = '';
+  for (const tpl of TEMPLATES) {
+    const card = document.createElement('div');
+    card.className = 'tpl' + (tpl.id === state.templateId ? ' on' : '');
+    card.dataset.id = tpl.id;
+    const cv = document.createElement('canvas');
+    const label = document.createElement('span');
+    label.textContent = tpl.name;
+    card.appendChild(cv);
+    card.appendChild(label);
+    card.addEventListener('click', () => {
+      state.templateId = tpl.id;
+      selected = null;
+      hideBar();
+      document.querySelectorAll('#templates .tpl').forEach(c => c.classList.toggle('on', c.dataset.id === tpl.id));
+      renderLayerList();
+      requestRender();
+      scheduleThumbs();
+      saveState();
+    });
+    host.appendChild(card);
+  }
+}
+
+/* ============================================================
+   7. 左侧 UI
+   ============================================================ */
+function autoLevel(text) {
+  const t = (text || '').trim();
+  if (!t) return 'M';
+  return t.length <= 4 ? 'L' : 'M';
+}
+
+function syncFromTextarea() {
+  const parts = $('#titleInput').value.split('\n');
+  state.lines = parts.map((t, i) => {
+    const old = state.lines[i];
+    return { text: t, level: old ? old.level : autoLevel(t) };
+  });
+  renderLineList();
+  requestRender();
+  scheduleThumbs();
+  scheduleFonts();
+  saveState();
+}
+
+function renderLineList() {
+  const host = $('#lines');
+  host.innerHTML = '';
+  state.lines.forEach((ln, i) => {
+    const row = document.createElement('div');
+    row.className = 'line-row';
+
+    const txt = document.createElement('span');
+    txt.className = 'txt' + (ln.text.trim() ? '' : ' empty');
+    txt.textContent = ln.text.trim() || '（空行）';
+    txt.title = ln.text;
+
+    const lv = document.createElement('div');
+    lv.className = 'lv';
+    ['S', 'M', 'L'].forEach(k => {
+      const b = document.createElement('button');
+      b.textContent = k;
+      b.title = LEVEL_NAME[k];
+      b.className = ln.level === k ? 'on' : '';
+      b.addEventListener('click', () => {
+        state.lines[i].level = k;
+        renderLineList();
+        requestRender();
+        scheduleThumbs();
+        saveState();
+      });
+      lv.appendChild(b);
+    });
+
+    const up = document.createElement('button');
+    up.className = 'mv'; up.textContent = '↑'; up.title = '上移';
+    up.addEventListener('click', () => moveLine(i, -1));
+
+    const del = document.createElement('button');
+    del.className = 'mv'; del.textContent = '×'; del.title = '删除该行';
+    del.addEventListener('click', () => {
+      state.lines.splice(i, 1);
+      writeTextareaFromLines();
+      renderLineList();
+      requestRender();
+      saveState();
+    });
+
+    row.append(txt, lv, up, del);
+    host.appendChild(row);
+  });
+}
+
+function moveLine(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= state.lines.length) return;
+  const t = state.lines[i];
+  state.lines[i] = state.lines[j];
+  state.lines[j] = t;
+  writeTextareaFromLines();
+  renderLineList();
+  requestRender();
+  scheduleThumbs();
+  saveState();
+}
+
+function writeTextareaFromLines() {
+  $('#titleInput').value = state.lines.map(l => l.text).join('\n');
+}
+
+/* ---------- 图层列表 ---------- */
+function renderLayerList() {
+  const host = $('#layers');
+  if (!host) return;
+  const tpl = currentTemplate();
+  const ts = tplStateFor(tpl.id, true);
+  host.innerHTML = '';
+  const order = ts.order;
+  for (let i = order.length - 1; i >= 0; i--) {
+    const li = order[i];
+    const layer = tpl.layers[li];
+    if (!layer) continue;
+
+    const row = document.createElement('div');
+    row.className = 'layer' + (selected === li ? ' on' : '') + (ts.hidden[li] ? ' off' : '');
+
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    sw.style.background = layerSwatch(layer);
+
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = layerName(layer);
+
+    row.append(sw, nm);
+
+    const eye = document.createElement('button');
+    eye.className = 'lb';
+    eye.textContent = ts.hidden[li] ? '○' : '◉';
+    eye.title = ts.hidden[li] ? '显示' : '隐藏';
+    eye.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ts.hidden[li] = !ts.hidden[li];
+      if (ts.hidden[li] && selected === li) { selected = null; hideBar(); }
+      renderLayerList();
+      requestRender();
+      saveState();
+    });
+    row.appendChild(eye);
+
+    const up = document.createElement('button');
+    up.className = 'lb';
+    up.textContent = '↑';
+    up.title = '上移一层';
+    up.disabled = i === order.length - 1;
+    up.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (i === order.length - 1) return;
+      const t = order[i]; order[i] = order[i + 1]; order[i + 1] = t;
+      renderLayerList();
+      requestRender();
+      scheduleThumbs();
+      saveState();
+    });
+    row.appendChild(up);
+
+    const down = document.createElement('button');
+    down.className = 'lb';
+    down.textContent = '↓';
+    down.title = '下移一层';
+    down.disabled = i === 0;
+    down.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (i === 0) return;
+      const t = order[i]; order[i] = order[i - 1]; order[i - 1] = t;
+      renderLayerList();
+      requestRender();
+      scheduleThumbs();
+      saveState();
+    });
+    row.appendChild(down);
+
+    const del = document.createElement('button');
+    del.className = 'lb';
+    del.textContent = '×';
+    del.title = '删除图层';
+    del.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ts.order = order.filter(x => x !== li);
+      delete ts.hidden[li];
+      Object.keys(ts.adjust).forEach(k => { delete ts.adjust[k][li]; });
+      if (selected === li) { selected = null; hideBar(); }
+      renderLayerList();
+      requestRender();
+      saveState();
+    });
+    row.appendChild(del);
+
+    row.addEventListener('click', () => select(li));
+    host.appendChild(row);
+  }
+}
+
+$('#layerReset').addEventListener('click', () => {
+  delete state.tpl[state.templateId];
+  selected = null;
+  hideBar();
+  renderLayerList();
+  requestRender();
+  saveState();
+});
+
+/* ---------- 人物图 ---------- */
+
+function trimAlpha(src) {
+  const w = src.width, h = src.height;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  try { g.drawImage(src, 0, 0); } catch (e) { return null; }
+  let d;
+  try { d = g.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      if (d[row + x * 4 + 3] > 14) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  const pad = Math.max(2, Math.round(Math.max(w, h) * 0.008));
+  minX = Math.max(0, minX - pad);
+  minY = Math.max(0, minY - pad);
+  maxX = Math.min(w - 1, maxX + pad);
+  maxY = Math.min(h - 1, maxY + pad);
+  const cw = maxX - minX + 1, ch = maxY - minY + 1;
+  if (cw >= w && ch >= h) return null;
+  const out = document.createElement('canvas');
+  out.width = cw; out.height = ch;
+  out.getContext('2d').drawImage(src, -minX, -minY);
+  return out;
+}
+
+async function loadPersonFromFile(file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('请选择图片文件'); return; }
+  try {
+    let bmp = await createImageBitmap(file);
+    let stored = file;
+    const translucent = await hasAlpha(bmp);
+    if (!translucent && cutoutReady) {
+      setBusy('正在自动抠图…');
+      try {
+        const blob = await callCutout(file);
+        bmp = await createImageBitmap(blob);
+        stored = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+        toast('已自动去背');
+      } catch (e) {
+        const msg = (e && e.message) || '';
+        toast('自动抠图失败：' + (msg.includes('no foreground') ? '没识别到人物' : (msg || '未知错误')));
+      } finally {
+        setBusy('');
+      }
+    } else if (!translucent) {
+      toast('这张图没有透明背景，背景会一起被画进去');
+    }
+    const trimmed = trimAlpha(bmp);
+    let img = bmp;
+    if (trimmed) {
+      img = trimmed;
+      const tb = await new Promise(res => trimmed.toBlob(res, 'image/png'));
+      if (tb) stored = new File([tb], stored.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+    }
+    person = img;
+    personMeta = { name: stored.name, width: img.width, height: img.height };
+    updatePersonUI();
+    requestRender();
+    drawThumbs();
+    savePersonToIDB(stored);
+  } catch (e) {
+    toast('图片读取失败');
+  }
+}
+
+function hasAlpha(bmp) {
+  try {
+    const n = 48;
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d');
+    x.drawImage(bmp, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+    return false;
+  } catch (e) { return true; }
+}
+
+function updatePersonUI() {
+  const info = $('#personInfo');
+  if (person && personMeta) {
+    info.style.display = 'flex';
+    $('#personThumb').src = personThumbURL || '';
+    $('#personName').textContent = personMeta.name;
+    $('#personSize').textContent = `${personMeta.width} × ${personMeta.height}`;
+    $('#personNameHint').textContent = '';
+    $('#drop').style.display = 'none';
+  } else {
+    info.style.display = 'none';
+    $('#drop').style.display = '';
+  }
+}
+
+let personThumbURL = null;
+let API = null;
+let cutoutReady = false;
+
+async function probeBackend() {
+  const bases = [];
+  if (location.protocol === 'http:' || location.protocol === 'https:') bases.push('');
+  if (!bases.includes('http://localhost:5173')) bases.push('http://localhost:5173');
+  for (const b of bases) {
+    try {
+      const r = await fetch(b + '/api/health', { cache: 'no-store' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && j.ok) { API = b; cutoutReady = !!j.cutout; break; }
+    } catch (e) {}
+  }
+  updateCutoutHint();
+}
+
+function updateCutoutHint() {
+  const el = $('#cutoutHint');
+  if (cutoutReady) el.textContent = '自动抠图已就绪：带背景的照片会自动去背。';
+  else if (API) el.textContent = '当前环境不支持自动抠图，请上传透明 PNG。';
+  else el.textContent = '自动抠图未启动（node server.js）。现在只能上传透明 PNG。';
+}
+
+function setBusy(text) {
+  const el = $('#cutoutHint');
+  if (text) { el.textContent = text; el.classList.add('busy'); }
+  else { el.classList.remove('busy'); updateCutoutHint(); }
+}
+
+async function callCutout(file) {
+  const r = await fetch(API + '/api/cutout', {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file
+  });
+  if (!r.ok) {
+    let detail = '';
+    try { const j = await r.json(); detail = j.detail || j.error || ''; } catch (e) {}
+    throw new Error(detail || ('HTTP ' + r.status));
+  }
+  return r.blob();
+}
+
+function scheduleThumbs() {
+  clearTimeout(scheduleThumbs._t);
+  scheduleThumbs._t = setTimeout(drawThumbs, 260);
+}
+
+/* ---------- 字体 ---------- */
+let fontTimer = 0;
+function scheduleFonts() {
+  clearTimeout(fontTimer);
+  fontTimer = setTimeout(ensureFonts, 180);
+}
+
+async function ensureFonts() {
+  const sample = state.lines.map(l => l.text).join('') + '拖入透明人物图封面设计0123456789%';
+  const specs = [
+    '400 40px "Noto Sans SC"',
+    '700 40px "Noto Sans SC"',
+    '900 40px "Noto Sans SC"',
+    '600 40px "Noto Serif SC"'
+  ];
+  try {
+    await Promise.all(specs.map(s => document.fonts.load(s, sample)));
+  } catch (e) { /* 降级到系统字体 */ }
+  drawPreview();
+  drawThumbs();
+}
+
+/* ============================================================
+   8. 画布交互
+   ============================================================ */
+function toBase(e) {
+  const r = preview.getBoundingClientRect();
+  const base = SIZES[state.orientation];
+  return {
+    x: (e.clientX - r.left) / r.width * base.w,
+    y: (e.clientY - r.top) / r.height * base.h
+  };
+}
+
+function pointInRotRect(p, h) {
+  const dx = p.x - h.cx, dy = p.y - h.cy;
+  const c = Math.cos(-(h.rot || 0)), sn = Math.sin(-(h.rot || 0));
+  const lx = dx * c - dy * sn;
+  const ly = dx * sn + dy * c;
+  const hw = Math.max(h.w, 40) / 2, hh = Math.max(h.h, 40) / 2;
+  return Math.abs(lx) <= hw && Math.abs(ly) <= hh;
+}
+
+function hitTest(p) {
+  const ts = tplStateFor(state.templateId, false);
+  const order = ts.order || [];
+  const hidden = ts.hidden || {};
+  const hits = layout.hits || {};
+  for (let i = order.length - 1; i >= 0; i--) {
+    const li = order[i];
+    if (hidden[li]) continue;
+    const h = hits[li];
+    if (h && pointInRotRect(p, h)) return li;
+  }
+  return null;
+}
+
+function hitHandle(p) {
+  if (selected == null || !layout.sel) return null;
+  const pts = layout.sel.handles || [];
+  const R = Math.max(18, 14 / Math.max(previewScale, 0.2));
+  for (const pt of pts) {
+    if (Math.hypot(p.x - pt.x, p.y - pt.y) <= R) return pt.kind;
+  }
+  return null;
+}
+
+preview.addEventListener('pointerdown', (e) => {
+  const p = toBase(e);
+  const hd = hitHandle(p);
+  if (hd) {
+    preview.setPointerCapture(e.pointerId);
+    startGesture(hd, p);
+    return;
+  }
+  const li = hitTest(p);
+  if (li == null) { select(null); return; }
+  select(li);
+  preview.setPointerCapture(e.pointerId);
+  startGesture('move', p);
+});
+
+function startGesture(mode, p) {
+  const li = selected;
+  if (li == null) return;
+  const adj = getAdj(li);
+  const h = layout.sel || { cx: 0, cy: 0 };
+  preview.classList.add('dragging');
+  drag = {
+    mode,
+    li,
+    start: p,
+    cx: h.cx,
+    cy: h.cy,
+    orig: { dx: adj.dx || 0, dy: adj.dy || 0, scale: adj.scale || 1, rotate: adj.rotate || 0 }
+  };
+  if (mode === 'scale') drag.d0 = Math.hypot(p.x - h.cx, p.y - h.cy) || 1;
+  if (mode === 'rotate') drag.a0 = Math.atan2(p.y - h.cy, p.x - h.cx);
+}
+
+preview.addEventListener('pointermove', (e) => {
+  const p = toBase(e);
+  if (!drag) {
+    preview.classList.toggle('over-person', hitTest(p) != null);
+    return;
+  }
+  const base = SIZES[state.orientation];
+  const adj = getAdj(drag.li);
+  if (drag.mode === 'move') {
+    const dx = (p.x - drag.start.x) / base.w;
+    const dy = (p.y - drag.start.y) / base.h;
+    adj.dx = clamp(drag.orig.dx + dx, -0.8, 0.8);
+    adj.dy = clamp(drag.orig.dy + dy, -0.8, 0.8);
+  } else if (drag.mode === 'scale') {
+    const d = Math.hypot(p.x - drag.cx, p.y - drag.cy) || 1;
+    const k = d / drag.d0;
+    adj.scale = clamp(Number((drag.orig.scale * k).toFixed(4)), 0.15, 6);
+  } else if (drag.mode === 'rotate') {
+    const a = Math.atan2(p.y - drag.cy, p.x - drag.cx);
+    let deg = drag.orig.rotate + (a - drag.a0) * 180 / Math.PI;
+    while (deg > 180) deg -= 360;
+    while (deg < -180) deg += 360;
+    adj.rotate = Number(deg.toFixed(1));
+  }
+  requestRender();
+  updateBar();
+});
+
+function endDrag() {
+  if (!drag) return;
+  drag = null;
+  preview.classList.remove('dragging');
+  saveState();
+  scheduleThumbs();
+}
+
+preview.addEventListener('pointerup', endDrag);
+preview.addEventListener('pointercancel', endDrag);
+
+preview.addEventListener('wheel', (e) => {
+  const p = toBase(e);
+  let li = null;
+  if (selected != null && layout.sel && pointInRotRect(p, layout.sel)) li = selected;
+  else li = hitTest(p);
+  if (li == null) return;
+  e.preventDefault();
+  if (li !== selected) select(li);
+  const adj = getAdj(li);
+  const dir = e.deltaY > 0 ? 0.95 : 1.04;
+  adj.scale = clamp(Number(((adj.scale || 1) * dir).toFixed(4)), 0.15, 6);
+  requestRender();
+  updateBar();
+  saveState();
+}, { passive: false });
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function select(li) {
+  selected = li;
+  renderLayerList();
+  updateBar();
+  requestRender();
+}
+
+/* ---------- 浮动工具条 ---------- */
+function updateBar() {
+  const bar = $('#floatbar');
+  if (selected == null) { bar.classList.remove('show'); return; }
+  const tpl = currentTemplate();
+  const layer = tpl.layers[selected];
+  if (!layer) { bar.classList.remove('show'); return; }
+  const adj = getAdj(selected);
+  const sc = Math.round((adj.scale || 1) * 100);
+  const rt = Math.round(adj.rotate || 0);
+  $('#fbLabel').textContent = layerName(layer);
+  $('#fbScale').value = sc;
+  $('#fbScaleVal').textContent = sc + '%';
+  $('#fbRot').value = rt;
+  $('#fbRotVal').textContent = rt + '°';
+  bar.classList.add('show');
+}
+
+function hideBar() {
+  $('#floatbar').classList.remove('show');
+}
+
+$('#fbScale').addEventListener('input', (e) => {
+  if (selected == null) return;
+  const v = Number(e.target.value);
+  getAdj(selected).scale = clamp(v / 100, 0.15, 6);
+  $('#fbScaleVal').textContent = v + '%';
+  requestRender();
+});
+$('#fbScale').addEventListener('change', saveState);
+
+$('#fbRot').addEventListener('input', (e) => {
+  if (selected == null) return;
+  const v = Number(e.target.value);
+  getAdj(selected).rotate = v;
+  $('#fbRotVal').textContent = v + '°';
+  requestRender();
+});
+$('#fbRot').addEventListener('change', saveState);
+
+$('#fbReset').addEventListener('click', () => {
+  if (selected == null) return;
+  const adj = getAdj(selected);
+  adj.dx = 0; adj.dy = 0; adj.scale = 1; adj.rotate = 0;
+  updateBar();
+  requestRender();
+  saveState();
+});
+
+$('#fbClose').addEventListener('click', () => select(null));
+
+/* ============================================================
+   9. 持久化
+   ============================================================ */
+function saveState() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      templateId: state.templateId,
+      orientation: state.orientation,
+      lines: state.lines,
+      tpl: state.tpl
+    }));
+  } catch (e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s && s.lines && Array.isArray(s.lines)) {
+      state = Object.assign(defaultState(), s);
+      state.lines = s.lines.map(l => ({ text: String(l.text || ''), level: ['S', 'M', 'L'].includes(l.level) ? l.level : 'M' }));
+      if (!state.tpl || typeof state.tpl !== 'object') state.tpl = {};
+    }
+  } catch (e) {}
+}
+
+/* ---------- IndexedDB 存人物图 ---------- */
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('coverdesign', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbSet(k, v) {
+  try {
+    const db = await idb();
+    await new Promise((res, rej) => {
+      const t = db.transaction('kv', 'readwrite');
+      t.objectStore('kv').put(v, k);
+      t.oncomplete = res;
+      t.onerror = () => rej(t.error);
+    });
+  } catch (e) {}
+}
+async function idbGet(k) {
+  try {
+    const db = await idb();
+    return await new Promise((res, rej) => {
+      const t = db.transaction('kv', 'readonly');
+      const q = t.objectStore('kv').get(k);
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
+  } catch (e) { return null; }
+}
+
+async function savePersonToIDB(file) {
+  await idbSet('person', file);
+  await idbSet('personMeta', { name: file.name, width: person.width, height: person.height });
+  if (personThumbURL) URL.revokeObjectURL(personThumbURL);
+  personThumbURL = URL.createObjectURL(file);
+  updatePersonUI();
+}
+
+async function restorePerson() {
+  const file = await idbGet('person');
+  const meta = await idbGet('personMeta');
+  if (!file) return;
+  try {
+    const bmp = await createImageBitmap(file);
+    person = bmp;
+    personMeta = meta || { name: 'person.png', width: bmp.width, height: bmp.height };
+    if (personThumbURL) URL.revokeObjectURL(personThumbURL);
+    personThumbURL = URL.createObjectURL(file);
+    updatePersonUI();
+    requestRender();
+    drawThumbs();
+  } catch (e) {}
+}
+
+/* ============================================================
+   10. 导出
+   ============================================================ */
+function currentTemplate() {
+  return TEMPLATES.find(t => t.id === state.templateId) || TEMPLATES[0];
+}
+
+function exportName(orientation) {
+  const tpl = currentTemplate();
+  const first = state.lines.map(l => l.text.trim()).find(Boolean) || '封面';
+  const safe = first.replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 14) || '封面';
+  const base = SIZES[orientation];
+  const tag = orientation === 'portrait' ? '竖版' : '横版';
+  return `${tpl.name}_${safe}_${tag}_${base.w}x${base.h}.png`;
+}
+
+function renderBlob(orientation) {
+  const c = document.createElement('canvas');
+  const keep = state.orientation;
+  state.orientation = orientation;
+  renderTo(c, orientation, 1);
+  state.orientation = keep;
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function exportBoth() {
+  const btn = $('#exportBoth');
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '正在渲染…';
+  try {
+    const portrait = await renderBlob('portrait');
+    const landscape = await renderBlob('landscape');
+    const files = [
+      { name: exportName('portrait'), blob: portrait },
+      { name: exportName('landscape'), blob: landscape }
+    ];
+
+    if (window.showDirectoryPicker) {
+      let dir = dirHandle;
+      try {
+        if (!dir) {
+          dir = await window.showDirectoryPicker({ id: 'cover-out', mode: 'readwrite', startIn: 'pictures' });
+        } else {
+          const perm = await dir.queryPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') await dir.requestPermission({ mode: 'readwrite' });
         }
-
-        // 更新预览函数
-        function updatePreview() {
-            const titleText = titleTextInput.value || '视频标题';
-            const subtitleText = subtitleTextInput.value || '副标题内容';
-            const fontFamily = fontFamilySelect.value;
-            const textColor = textColorInput.value;
-            const titleSize = titleSizeInput.value;
-            const subtitleSize = subtitleSizeInput.value;
-            const textOrder = document.querySelector('input[name="textOrder"]:checked').value;
-            
-            // 获取位置设置
-            const verticalPosition = verticalPositionSelect.value;
-            const horizontalPosition = horizontalPositionSelect.value;
-            const verticalOffset = parseInt(verticalOffsetInput.value);
-            const horizontalOffset = parseInt(horizontalOffsetInput.value);
-
-            // 更新文字内容
-            horizontalTitle.textContent = titleText;
-            horizontalSubtitle.textContent = subtitleText;
-            verticalTitle.textContent = titleText;
-            verticalSubtitle.textContent = subtitleText;
-
-            // 更新样式
-            const titleStyle = `
-                font-family: ${fontFamily};
-                color: ${textColor};
-                font-size: ${titleSize}px;
-                font-weight: bold;
-            `;
-            const subtitleStyle = `
-                font-family: ${fontFamily};
-                color: ${textColor};
-                font-size: ${subtitleSize}px;
-                font-weight: normal;
-            `;
-
-            horizontalTitle.style.cssText = titleStyle;
-            horizontalSubtitle.style.cssText = subtitleStyle;
-            verticalTitle.style.cssText = titleStyle;
-            verticalSubtitle.style.cssText = subtitleStyle;
-
-            // 更新文字顺序
-            if (textOrder === 'subtitle-first') {
-                horizontalTextOverlay.innerHTML = `
-                    <span class="subtitle-text" style="${subtitleStyle}">${subtitleText}</span>
-                    <span class="title-text" style="${titleStyle}">${titleText}</span>
-                `;
-                verticalTextOverlay.innerHTML = `
-                    <span class="subtitle-text" style="${subtitleStyle}">${subtitleText}</span>
-                    <span class="title-text" style="${titleStyle}">${titleText}</span>
-                `;
-            } else {
-                horizontalTextOverlay.innerHTML = `
-                    <span class="title-text" style="${titleStyle}">${titleText}</span>
-                    <span class="subtitle-text" style="${subtitleStyle}">${subtitleText}</span>
-                `;
-                verticalTextOverlay.innerHTML = `
-                    <span class="title-text" style="${titleStyle}">${titleText}</span>
-                    <span class="subtitle-text" style="${subtitleStyle}">${subtitleText}</span>
-                `;
-            }
-            
-            // 计算位置
-            const overlays = [horizontalTextOverlay, verticalTextOverlay];
-            overlays.forEach(overlay => {
-                // 重置位置
-                overlay.style.top = 'auto';
-                overlay.style.bottom = 'auto';
-                overlay.style.left = 'auto';
-                overlay.style.right = 'auto';
-                overlay.style.transform = 'none';
-                
-                // 设置水平位置
-                switch(horizontalPosition) {
-                    case 'left':
-                        overlay.style.left = `${20 + horizontalOffset}px`;
-                        overlay.style.textAlign = 'left';
-                        overlay.style.width = 'calc(100% - 40px)';
-                        break;
-                    case 'right':
-                        overlay.style.right = `${20 - horizontalOffset}px`;
-                        overlay.style.textAlign = 'right';
-                        overlay.style.width = 'calc(100% - 40px)';
-                        break;
-                    default: // center
-                        overlay.style.left = '50%';
-                        overlay.style.transform = `translateX(${horizontalOffset}px) translateX(-50%)`;
-                        overlay.style.textAlign = 'center';
-                        overlay.style.width = 'calc(100% - 40px)';
-                }
-                
-                // 设置垂直位置
-                switch(verticalPosition) {
-                    case 'top':
-                        // 顶部位置向中间移动40px：从20px改为60px
-                        overlay.style.top = `${60 + verticalOffset}px`;
-                        break;
-                    case 'upper-center':
-                        // 中上位置：40%位置 + 20px下移，使用transform确保文字以40%位置为中心
-                        overlay.style.top = 'calc(40% + 20px)';
-                        if (horizontalPosition === 'center') {
-                            overlay.style.transform = `translateX(${horizontalOffset}px) translateX(-50%) translateY(${verticalOffset}px) translateY(-50%)`;
-                        } else {
-                            overlay.style.transform = `translateY(${verticalOffset}px) translateY(-50%)`;
-                        }
-                        break;
-                    case 'bottom':
-                        // 底部位置向中间移动40px：从20px改为60px
-                        overlay.style.bottom = `${60 - verticalOffset}px`;
-                        break;
-                    default: // center
-                        overlay.style.top = '50%';
-                        if (horizontalPosition === 'center') {
-                            overlay.style.transform = `translateX(${horizontalOffset}px) translateX(-50%) translateY(${verticalOffset}px) translateY(-50%)`;
-                        } else {
-                            overlay.style.transform = `translateY(${verticalOffset}px) translateY(-50%)`;
-                        }
-                }
-            });
-
-            // 添加安全线
-            const safetyLinesHtml = '<div class="safety-lines"></div>';
-            if (!horizontalContent.querySelector('.safety-lines')) {
-                horizontalContent.insertAdjacentHTML('beforeend', safetyLinesHtml);
-            }
-            if (!verticalContent.querySelector('.safety-lines')) {
-                verticalContent.insertAdjacentHTML('beforeend', safetyLinesHtml);
-            }
-
-            // 更新大小显示
-            titleSizeValue.textContent = titleSize;
-            subtitleSizeValue.textContent = subtitleSize;
-            
-            // 更新位置显示
-            const verticalLabels = {'top': '顶部', 'upper-center': '中上', 'center': '居中', 'bottom': '底部'};
-            const horizontalLabels = {'left': '左对齐', 'center': '居中', 'right': '右对齐'};
-            verticalPosValue.textContent = verticalLabels[verticalPosition];
-            horizontalPosValue.textContent = horizontalLabels[horizontalPosition];
-            verticalOffsetValue.textContent = verticalOffset;
-            horizontalOffsetValue.textContent = horizontalOffset;
+        dirHandle = dir;
+        for (const f of files) {
+          const fh = await dir.getFileHandle(f.name, { create: true });
+          const w = await fh.createWritable();
+          await w.write(f.blob);
+          await w.close();
         }
-        
-        // 生成文件名函数
-        function generateFilename(suffix = '') {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const dateStr = `${year}${month}${day}`;
-            
-            const titleText = titleTextInput.value || '视频标题';
-            // 清理文件名中的非法字符
-            const cleanTitle = titleText.replace(/[\\/:*?"<>|]/g, '_').substring(0, 50);
-            
-            return `${dateStr}_${cleanTitle}${suffix}.png`;
-        }
-        
+        toast(`已写入「${dir.name}」· 2 个文件`);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') { toast('已取消'); return; }
+        dirHandle = null;
+      }
+    }
 
+    const zip = await makeZip(files);
+    downloadBlob(zip, `${currentTemplate().name}_两版_${Date.now().toString().slice(-6)}.zip`);
+    toast('当前浏览器不支持选文件夹，已打包 zip 下载');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
 
-        // 处理背景图片
-        function handleBackgroundImage(event) {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const imageUrl = e.target.result;
-                    horizontalContent.style.backgroundImage = `url(${imageUrl})`;
-                    verticalContent.style.backgroundImage = `url(${imageUrl})`;
-                };
-                reader.readAsDataURL(file);
-            }
-        }
+async function exportOne(orientation) {
+  const blob = await renderBlob(orientation);
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: exportName(orientation), types: [{ description: 'PNG 图片', accept: { 'image/png': ['.png'] } }] });
+      const w = await h.createWritable();
+      await w.write(blob);
+      await w.close();
+      toast('已保存');
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  downloadBlob(blob, exportName(orientation));
+}
 
-        // 保存图片函数
-        function saveImage(canvasId, filename, width, height) {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            canvas.width = width;
-            canvas.height = height;
+/* ---------- 极简 store-only ZIP ---------- */
+let crcTable = null;
+function crc32(buf) {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
 
-            const previewElement = document.getElementById(canvasId);
-            if (!previewElement) {
-                alert(`找不到预览元素: ${canvasId}`);
-                return;
-            }
-            
-            const contentElement = previewElement.querySelector('.canvas-content');
-            if (!contentElement) {
-                alert(`找不到 canvas-content 元素在: ${canvasId}`);
-                return;
-            }
-            
-            const textOverlay = contentElement.querySelector('.text-overlay');
-            if (!textOverlay) {
-                alert(`找不到 text-overlay 元素在: ${canvasId}`);
-                return;
-            }
+async function makeZip(files) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer());
+    const nameBytes = enc.encode(f.name);
+    const crc = crc32(data);
+    const size = data.length;
 
-            // 绘制背景
-            const bgImage = contentElement.style.backgroundImage;
-            if (bgImage && bgImage !== 'none') {
-                const img = new Image();
-                img.onload = function() {
-                    // 计算图片和画布的宽高比
-                    const imgRatio = img.width / img.height;
-                    const canvasRatio = width / height;
-                    
-                    let drawWidth, drawHeight, drawX, drawY;
-                    
-                    // 根据宽高比决定缩放方式
-                    if (imgRatio > canvasRatio) {
-                        // 图片更宽，按高度缩放
-                        drawHeight = height;
-                        drawWidth = drawHeight * imgRatio;
-                        drawX = (width - drawWidth) / 2;
-                        drawY = 0;
-                    } else {
-                        // 图片更高，按宽度缩放
-                        drawWidth = width;
-                        drawHeight = drawWidth / imgRatio;
-                        drawX = 0;
-                        drawY = (height - drawHeight) / 2;
-                    }
-                    
-                    // 绘制背景图片（保持宽高比）
-                    ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
-                    
-                    // 绘制文字
-                    drawText(ctx, textOverlay, width, height);
-                    
-                    // 下载图片
-                    downloadCanvas(canvas, filename);
-                };
-                const imageUrl = bgImage.slice(5, -2); // 移除 'url("' 和 '")'
-                img.src = imageUrl;
-            } else {
-                // 如果没有背景图，使用黑色背景
-                ctx.fillStyle = '#000000';
-                ctx.fillRect(0, 0, width, height);
-                
-                // 绘制文字
-                drawText(ctx, textOverlay, width, height);
-                
-                // 下载图片
-                downloadCanvas(canvas, filename);
-            }
-        }
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0x0800, true);
+    dv.setUint16(8, 0, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, size, true);
+    dv.setUint32(22, size, true);
+    dv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
 
-        function drawText(ctx, textOverlay, canvasWidth, canvasHeight) {
-            const textElements = textOverlay.children;
-            
-            // 获取位置设置
-            const verticalPosition = verticalPositionSelect.value;
-            const horizontalPosition = horizontalPositionSelect.value;
-            const verticalOffset = parseInt(verticalOffsetInput.value);
-            const horizontalOffset = parseInt(horizontalOffsetInput.value);
-            
-            // 获取预览区域的尺寸用于比例计算
-            const previewWidth = textOverlay.parentElement.offsetWidth;
-            const previewHeight = textOverlay.parentElement.offsetHeight;
-            
-            // 计算缩放比例
-            const scaleX = canvasWidth / previewWidth;
-            const scaleY = canvasHeight / previewHeight;
-            
-            // 计算基础Y位置
-            let baseY;
-            const totalTextHeight = Array.from(textElements).reduce((height, element) => {
-                const fontSize = parseInt(window.getComputedStyle(element).fontSize) * scaleY; // 按比例缩放
-                return height + fontSize + 15 * scaleY; // 间距也按比例缩放
-            }, 0) - 15 * scaleY; // 减去最后一个间距
-            
-            switch(verticalPosition) {
-                case 'top':
-                    // 顶部位置向中间移动40px：从30px改为70px
-                    baseY = (70 + verticalOffset) * scaleY;
-                    break;
-                case 'upper-center':
-                    // 中上位置：40%位置 + 20px下移
-                    baseY = canvasHeight * 0.4 + (20 + verticalOffset) * scaleY - totalTextHeight / 2;
-                    break;
-                case 'bottom':
-                    // 底部位置向中间移动40px：从30px改为70px
-                    baseY = canvasHeight - (70 - verticalOffset) * scaleY - totalTextHeight;
-                    break;
-                default: // center
-                    baseY = (canvasHeight - totalTextHeight) / 2 + verticalOffset * scaleY;
-            }
-            
-            // 计算基础X位置
-            let baseX;
-            switch(horizontalPosition) {
-                case 'left':
-                    baseX = (30 + horizontalOffset) * scaleX;
-                    ctx.textAlign = 'left';
-                    break;
-                case 'right':
-                    baseX = canvasWidth - (30 - horizontalOffset) * scaleX;
-                    ctx.textAlign = 'right';
-                    break;
-                default: // center
-                    baseX = canvasWidth / 2 + horizontalOffset * scaleX;
-                    ctx.textAlign = 'center';
-            }
-            
-            let yOffset = baseY;
+    chunks.push(lh, data);
 
-            for (let element of textElements) {
-                const computedStyle = window.getComputedStyle(element);
-                const fontSize = parseInt(computedStyle.fontSize) * scaleY; // 按比例缩放字体大小
-                const fontFamily = computedStyle.fontFamily;
-                const color = computedStyle.color;
-                const text = element.textContent;
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    central.push(ch);
 
-                ctx.font = `bold ${fontSize}px ${fontFamily}`;
-                ctx.fillStyle = color;
-                ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-                ctx.lineWidth = 2 * Math.min(scaleX, scaleY); // 描边宽度也按比例缩放
+    offset += lh.length + size;
+  }
+  const cenSize = central.reduce((s, c) => s + c.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cenSize, true);
+  ev.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, eocd], { type: 'application/zip' });
+}
 
-                // 绘制文字阴影
-                ctx.strokeText(text, baseX, yOffset + fontSize);
-                // 绘制文字
-                ctx.fillText(text, baseX, yOffset + fontSize);
+/* ============================================================
+   11. 事件绑定 & 初始化
+   ============================================================ */
+$('#orientation').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-o]');
+  if (!b) return;
+  state.orientation = b.dataset.o;
+  document.querySelectorAll('#orientation button').forEach(x => x.classList.toggle('on', x === b));
+  updateBar();
+  fitPreview();
+  drawPreview();
+  saveState();
+});
 
-                yOffset += fontSize + 15 * scaleY; // 间距也按比例缩放
-            }
-        }
+$('#titleInput').addEventListener('input', syncFromTextarea);
 
-        function downloadCanvas(canvas, filename) {
-            // 直接下载方式
-            const link = document.createElement('a');
-            link.download = filename;
-            link.href = canvas.toDataURL();
-            link.click();
-            
-            console.log(`图片已下载: ${filename}`);
-        }
+const drop = $('#drop');
+drop.addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  loadPersonFromFile(f);
+  e.target.value = '';
+});
+['dragenter', 'dragover'].forEach(ev => {
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
+});
+['dragleave', 'drop'].forEach(ev => {
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); });
+});
+drop.addEventListener('drop', (e) => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  loadPersonFromFile(f);
+});
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  if (e.target === drop || drop.contains(e.target)) return;
+  e.preventDefault();
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadPersonFromFile(f);
+});
 
-        function saveHorizontalImage() {
-            const filename = generateFilename('_横版');
-            // 4:3 比例，使用1440x1080
-            saveImage('horizontalPreview', filename, 1440, 1080);
-        }
+$('#personRemove').addEventListener('click', async () => {
+  person = null;
+  personMeta = null;
+  if (personThumbURL) { URL.revokeObjectURL(personThumbURL); personThumbURL = null; }
+  await idbSet('person', null);
+  await idbSet('personMeta', null);
+  updatePersonUI();
+  requestRender();
+  drawThumbs();
+});
 
-        function saveVerticalImage() {
-            const filename = generateFilename('_竖版');
-            const ratio = verticalRatioSelect.value;
-            
-            if (ratio === '3:4') {
-                // 3:4 比例，使用810x1080
-                saveImage('verticalPreview', filename, 810, 1080);
-            } else {
-                // 9:16 比例，使用1080x1920
-                saveImage('verticalPreview', filename, 1080, 1920);
-            }
-        }
+$('#exportBoth').addEventListener('click', exportBoth);
+$('#exportPortrait').addEventListener('click', () => exportOne('portrait'));
+$('#exportLandscape').addEventListener('click', () => exportOne('landscape'));
 
-        // 事件监听器
-        titleTextInput.addEventListener('input', updatePreview);
-        subtitleTextInput.addEventListener('input', updatePreview);
-        fontFamilySelect.addEventListener('change', updatePreview);
-        textColorInput.addEventListener('input', updatePreview);
-        titleSizeInput.addEventListener('input', updatePreview);
-        subtitleSizeInput.addEventListener('input', updatePreview);
-        backgroundImageInput.addEventListener('change', handleBackgroundImage);
-        verticalPositionSelect.addEventListener('change', updatePreview);
-        horizontalPositionSelect.addEventListener('change', updatePreview);
-        verticalOffsetInput.addEventListener('input', updatePreview);
-        horizontalOffsetInput.addEventListener('input', updatePreview);
-        verticalRatioSelect.addEventListener('change', () => {
-            updateVerticalRatio();
-            updatePreview();
-        });
-        textOrderInputs.forEach(input => {
-            input.addEventListener('change', updatePreview);
-        });
+window.addEventListener('resize', () => { fitPreview(); requestRender(); });
 
-        // 字体加载函数
-        async function loadWebFonts() {
-            try {
-                // 检查网络连接
-                if (!navigator.onLine) {
-                    console.log('无网络连接，跳过网络字体加载');
-                    return;
-                }
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hideBar();
+});
 
-                // 加载得意黑字体
-                const font = new FontFace('SmileySans', 'url(https://revo-resource.oss-cn-beijing.aliyuncs.com/SmileySans-Oblique.ttf)');
-                
-                const loadedFont = await Promise.race([
-                    font.load(),
-                    new Promise((_, reject) => setTimeout(() => reject(new Error('字体加载超时')), 10000))
-                ]);
-                
-                document.fonts.add(loadedFont);
-                console.log('得意黑字体加载成功');
-                
-                // 字体加载完成后刷新预览
-                updatePreview();
-                
-            } catch (error) {
-                console.log('字体加载失败:', error.message);
-            }
-        }
+async function init() {
+  loadState();
+  const h = (location.hash || '').toLowerCase();
+  if (h.includes('landscape') || h.includes('4x3')) state.orientation = 'landscape';
+  else if (h.includes('portrait') || h.includes('3x4')) state.orientation = 'portrait';
+  for (const id of ['red-black', 'editorial', 'duotone', 'neon']) {
+    if (h.includes(id)) state.templateId = id;
+  }
+  buildTemplateCards();
+  renderLayerList();
+  writeTextareaFromLines();
+  renderLineList();
+  document.querySelectorAll('#orientation button').forEach(x => x.classList.toggle('on', x.dataset.o === state.orientation));
+  fitPreview();
+  drawPreview();
+  drawThumbs();
+  await restorePerson();
+  probeBackend();
+  ensureFonts();
+  setTimeout(() => { fitPreview(); drawPreview(); drawThumbs(); }, 400);
+}
 
-        // 页面加载完成后加载字体
-        document.addEventListener('DOMContentLoaded', () => {
-            loadWebFonts();
-        });
-
-        // 初始化预览
-        updateVerticalRatio();
-        updatePreview();
-    </script>
+init();
+</script>
 </body>
 </html>

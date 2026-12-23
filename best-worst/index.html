@@ -234,7 +234,7 @@
 
     .board-sub { margin-top: 7px; font-size: 13.5px; line-height: 1.5; color: #6b7280; }
 
-    .board-actions { display: flex; align-items: center; gap: 16px; }
+    .board-actions { display: flex; align-items: center; gap: 16px; flex: 0 0 auto; }
 
     .progress { font-size: 13.5px; color: #6b7280; white-space: nowrap; }
     .progress b { font-size: 21px; color: var(--hot-2); font-variant-numeric: tabular-nums; }
@@ -247,6 +247,7 @@
         color: #4a4f5c;
         font-family: inherit;
         font-size: 13.5px;
+        white-space: nowrap;
         cursor: pointer;
         transition: background 0.2s, border-color 0.2s, transform 0.2s;
     }
@@ -285,8 +286,10 @@
     .tier-label {
         flex: 0 0 130px;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 4px;
         padding: 10px 8px;
         font-size: 26px;
         font-weight: 900;
@@ -297,6 +300,16 @@
         background: var(--tier-bg);
         border-right: 2px solid #1c1c1c;
         user-select: none;
+    }
+
+    .tier-range {
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: 0.02em;
+        opacity: 0.72;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
 
     .tier-drop {
@@ -355,16 +368,188 @@
     }
     .chip:active { transform: scale(0.97); }
 
-    /* 底部待评价卡片 */
+    .chip-text { min-width: 0; }
+
+    .chip-total {
+        margin-left: 8px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--hue) 55% 26%);
+        background: rgba(255, 255, 255, 0.72);
+    }
+
+    /* 底部待评价区域 */
     .pending-dock {
         position: sticky;
         bottom: 0;
         display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 4px 26px;
+        background: linear-gradient(to top, var(--bg) 54%, rgba(242, 239, 232, 0.9) 80%, transparent);
+    }
+
+    .pending-row {
+        display: flex;
         align-items: center;
         justify-content: center;
         gap: 14px;
-        padding: 24px 4px 30px;
-        background: linear-gradient(to top, var(--bg) 46%, rgba(242, 239, 232, 0.85) 74%, transparent);
+        width: 100%;
+    }
+
+    /* 打分维度（默认收起） */
+    .score-panel {
+        width: 100%;
+        max-width: 560px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.82);
+        border: 1px solid #e4ddd0;
+        box-shadow:
+            0 18px 40px -28px rgba(60, 45, 20, 0.55),
+            inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        overflow: hidden;
+        transition: opacity 0.2s;
+    }
+
+    .score-panel.disabled { opacity: 0.45; pointer-events: none; }
+
+    .score-toggle {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 18px;
+        border: none;
+        background: none;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .score-toggle-title {
+        flex: 0 0 auto;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        color: #4a4f5c;
+    }
+
+    .score-toggle-summary {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 12px;
+        color: #9aa0a8;
+    }
+
+    .score-caret {
+        flex: 0 0 auto;
+        font-size: 13px;
+        color: #8b8478;
+        transition: transform 0.25s;
+    }
+    .score-panel.expanded .score-caret { transform: rotate(180deg); }
+
+    .score-body {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        max-height: 0;
+        padding: 0 18px;
+        opacity: 0;
+        overflow: hidden;
+        transition: max-height 0.28s ease, opacity 0.22s ease, padding 0.28s ease;
+    }
+    .score-panel.expanded .score-body {
+        max-height: 240px;
+        padding: 2px 18px 14px;
+        opacity: 1;
+    }
+
+    .score-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .score-name {
+        flex: 0 0 66px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #4a4f5c;
+    }
+
+    .score-track {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .score-bar {
+        display: flex;
+        gap: 3px;
+        height: 24px;
+    }
+
+    .score-seg {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0;
+        border-radius: 5px;
+        border: 1.5px solid #ddd5c7;
+        background: #fff;
+        cursor: pointer;
+        transition: background 0.12s, border-color 0.12s, transform 0.1s;
+    }
+    .score-seg::after {
+        content: attr(data-score);
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.85);
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: #2b2118;
+        color: #fff;
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 6;
+        box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+        transition: opacity 0.1s, transform 0.1s;
+    }
+    .score-seg:hover::after,
+    .score-seg:focus-visible::after {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    .score-seg:hover { border-color: var(--sc); }
+    .score-seg.on {
+        background: var(--sc);
+        border-color: var(--sc);
+        box-shadow: 0 3px 8px -4px var(--sc);
+    }
+    .score-seg:active { transform: scale(0.94); }
+
+    .score-val {
+        flex: 0 0 44px;
+        text-align: right;
+        font-size: 12.5px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--sc);
     }
 
     .nav-btn {
@@ -391,6 +576,10 @@
     .nav-btn:last-child:hover:not(:disabled) { transform: translateX(3px); }
 
     .pending-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
         min-width: 240px;
         max-width: min(60vw, 380px);
         padding: 20px 30px;
@@ -433,6 +622,20 @@
         box-shadow: 0 22px 44px -26px rgba(60, 45, 20, 0.6);
     }
 
+    .pending-word { display: block; }
+
+    .pending-total {
+        display: inline-block;
+        padding: 2px 11px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--hue, 20) 50% 34%);
+        background: rgba(255, 255, 255, 0.6);
+    }
+
     @keyframes rise {
         from { opacity: 0; transform: translateY(22px) scale(0.985); }
         to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -452,10 +655,17 @@
         .board-head { flex-direction: column; align-items: stretch; gap: 12px; }
         .board-actions { justify-content: space-between; }
         .tier { min-height: 76px; }
-        .tier-label { flex-basis: 92px; font-size: 19px; }
+        .tier-label { flex-basis: 92px; font-size: 19px; gap: 3px; }
+        .tier-range { font-size: 10.5px; }
         .tier-drop { padding: 10px; gap: 6px; }
         .chip { padding: 6px 11px; font-size: 13px; }
-        .pending-dock { gap: 6px; padding: 18px 0 24px; }
+        .pending-dock { gap: 9px; padding: 12px 0 22px; }
+        .pending-row { gap: 6px; }
+        .score-toggle { padding: 11px 13px; }
+        .score-body { padding: 0 13px; }
+        .score-panel.expanded .score-body { padding: 2px 13px 12px; }
+        .score-name { flex-basis: 56px; font-size: 12px; }
+        .score-val { flex-basis: 40px; font-size: 11.5px; }
         .nav-btn { width: 46px; }
         .nav-btn .arrow { font-size: 26px; }
         .pending-card { min-width: 0; flex: 1; padding: 16px 14px; font-size: 18px; }
@@ -493,7 +703,7 @@
     <header class="board-head">
         <div>
             <h1>从夯到拉</h1>
-            <p class="board-sub">把底部「待评价词」拖进对应梯队，或直接点击梯队放入；用左右箭头切换名词。</p>
+            <p class="board-sub">先给当前词打上三个维度的分，再拖进对应梯队；也可直接点击梯队放入。next 切换下一个词，prev 回退到上一个已评价的词重新打分。</p>
         </div>
         <div class="board-actions">
             <div class="progress">已评 <b id="done-count">0</b> / <span id="total-count">0</span></div>
@@ -506,23 +716,31 @@
     </div>
 
     <footer class="pending-dock">
-        <button id="prev-btn" class="nav-btn" type="button" aria-label="上一个待评价词">
-            <span class="arrow">‹</span><span>prev</span>
-        </button>
-        <div id="pending-card" class="pending-card" draggable="true" role="button" tabindex="0">待评价词</div>
-        <button id="next-btn" class="nav-btn" type="button" aria-label="下一个待评价词">
-            <span class="arrow">›</span><span>next</span>
-        </button>
+        <div class="score-panel" id="score-panel"></div>
+        <div class="pending-row">
+            <button id="prev-btn" class="nav-btn" type="button" aria-label="回退到上一个已评价词，重新打分" title="回退到上一个已评价词，重新打分">
+                <span class="arrow">‹</span><span>prev</span>
+            </button>
+            <div id="pending-card" class="pending-card" draggable="true" role="button" tabindex="0">待评价词</div>
+            <button id="next-btn" class="nav-btn" type="button" aria-label="下一个待评价词">
+                <span class="arrow">›</span><span>next</span>
+            </button>
+        </div>
     </footer>
 </section>
 
 <script>
     const TIERS = [
-        { name: '夯',     bg: '#d32f2f' },
-        { name: '顶级',   bg: '#e5a92b' },
-        { name: '人上人', bg: '#ffe500' },
-        { name: 'NPC',    bg: '#f6e7c9' },
-        { name: '拉完了', bg: '#ffffff' }
+        { name: '夯',     bg: '#d32f2f', range: '17–20' },
+        { name: '顶级',   bg: '#e5a92b', range: '14–16.5' },
+        { name: '人上人', bg: '#ffe500', range: '11–13.5' },
+        { name: 'NPC',    bg: '#f6e7c9', range: '9.5–10.5' },
+        { name: '拉完了', bg: '#ffffff', range: '低于 9.5' }
+    ];
+    const DIMS = [
+        { key: 'spread', name: '传播度',   c: '#e0685a', max: 5 },
+        { key: 'value',  name: '实用价值', c: '#4f9e63', max: 8 },
+        { key: 'learn',  name: '易学易懂', c: '#4a86d6', max: 7 }
     ];
     const MAX_WORDS = 80;
 
@@ -534,6 +752,7 @@
     const parseHint = document.getElementById('parse-hint');
     const parseCount = document.getElementById('parse-count');
     const tierBoardEl = document.getElementById('tier-board');
+    const scorePanel = document.getElementById('score-panel');
     const pendingCard = document.getElementById('pending-card');
     const prevBtn = document.getElementById('prev-btn');
     const nextBtn = document.getElementById('next-btn');
@@ -545,7 +764,9 @@
     let draggingId = null;
     let dragOverTier = null;
     let suppressClick = false;
+    let scoreExpanded = false;
     let uid = 0;
+    let placeHistory = [];
 
     function splitWords(raw) {
         const seen = new Set();
@@ -592,11 +813,14 @@
             id: 'w' + (++uid),
             text,
             rating: null,
-            hue: Math.round((i * 137.508 + 15) % 360)
+            hue: Math.round((i * 137.508 + 15) % 360),
+            total: 0,
+            scores: { spread: 0, value: 0, learn: 0 }
         }));
         currentId = words.length ? words[0].id : null;
         draggingId = null;
         dragOverTier = null;
+        placeHistory = [];
         showBoard();
     }
 
@@ -615,16 +839,25 @@
         currentId = null;
         draggingId = null;
         dragOverTier = null;
+        placeHistory = [];
         boardEl.classList.remove('active');
         setupEl.classList.add('active');
         updateParseMeta();
     }
 
     /* ---------- 渲染 ---------- */
+    function wordTotal(w) {
+        return DIMS.reduce((sum, d) => sum + (w && w.scores ? (w.scores[d.key] || 0) : 0), 0);
+    }
+
     function chipHTML(w) {
+        const total = w.total || 0;
+        const badge = total > 0
+            ? '<span class="chip-total">' + fmtScore(total) + '</span>'
+            : '';
         return '<button class="chip" type="button" data-undo="' + w.id + '" ' +
             'style="--hue:' + w.hue + '" title="点击撤回待评价">' +
-            escapeHtml(w.text) + '</button>';
+            '<span class="chip-text">' + escapeHtml(w.text) + '</span>' + badge + '</button>';
     }
 
     function renderTierBoard() {
@@ -634,7 +867,10 @@
                 ? items.map(chipHTML).join('')
                 : '<span class="tier-empty">把词拖到这里</span>';
             return '<div class="tier" data-drop="' + i + '" style="--tier-bg:' + t.bg + '">' +
-                '<div class="tier-label">' + t.name + '</div>' +
+                '<div class="tier-label">' +
+                    '<span class="tier-name">' + t.name + '</span>' +
+                    '<span class="tier-range">' + t.range + '</span>' +
+                '</div>' +
                 '<div class="tier-drop">' + body + '</div>' +
             '</div>';
         }).join('');
@@ -651,8 +887,9 @@
             pendingCard.style.removeProperty('--hue');
             pendingCard.removeAttribute('draggable');
             pendingCard.dataset.id = '';
-            prevBtn.disabled = true;
+            prevBtn.disabled = !canGoBack();
             nextBtn.disabled = true;
+            renderScorePanel();
             return;
         }
 
@@ -660,15 +897,77 @@
             currentId = pending[0].id;
         }
         const cur = pending.find(w => w.id === currentId);
-        pendingCard.textContent = cur.text;
+        pendingCard.innerHTML =
+            '<span class="pending-word">' + escapeHtml(cur.text) + '</span>' +
+            '<span class="pending-total">总分 ' + fmtScore(wordTotal(cur)) + '</span>';
         pendingCard.classList.remove('done');
         pendingCard.style.setProperty('--hue', cur.hue);
         pendingCard.setAttribute('draggable', 'true');
         pendingCard.dataset.id = cur.id;
 
         const onlyOne = pending.length <= 1;
-        prevBtn.disabled = onlyOne;
+        prevBtn.disabled = !canGoBack();
         nextBtn.disabled = onlyOne;
+        renderScorePanel();
+    }
+
+    function canGoBack() {
+        if (pendingWords().length > 1) return true;
+        return placeHistory.some(id => {
+            const w = words.find(x => x.id === id);
+            return !!(w && w.rating !== null);
+        });
+    }
+
+    function renderPendingTotal(w) {
+        const el = pendingCard.querySelector('.pending-total');
+        if (el) el.textContent = '总分 ' + fmtScore(wordTotal(w));
+    }
+
+    function fmtScore(v) {
+        return Number.isInteger(v) ? String(v) : v.toFixed(1);
+    }
+
+    function scoreSummaryText(w) {
+        return DIMS.map(d => {
+            const v = w ? (w.scores[d.key] || 0) : 0;
+            return d.name + ' ' + fmtScore(v);
+        }).join(' · ');
+    }
+
+    function renderScorePanel() {
+        const cur = pendingWords().find(w => w.id === currentId) || null;
+        scorePanel.classList.toggle('disabled', !cur);
+        scorePanel.classList.toggle('expanded', scoreExpanded);
+
+        const toggle =
+            '<button class="score-toggle" type="button" aria-expanded="' + scoreExpanded + '">' +
+                '<span class="score-toggle-title">打分维度</span>' +
+                '<span class="score-toggle-summary">' + scoreSummaryText(cur) + '</span>' +
+                '<span class="score-caret">▾</span>' +
+            '</button>';
+
+        const rows = DIMS.map(d => {
+            const v = cur ? (cur.scores[d.key] || 0) : 0;
+            const cells = Math.round(d.max * 2);
+            const segs = [];
+            for (let i = 1; i <= cells; i++) {
+                const cVal = i * 0.5;
+                const on = cVal <= v + 1e-9;
+                segs.push('<button class="score-seg' + (on ? ' on' : '') + '" type="button" ' +
+                    'data-value="' + cVal + '" data-score="' + fmtScore(cVal) + ' 分" ' +
+                    'aria-label="' + d.name + ' ' + fmtScore(cVal) + ' 分"></button>');
+            }
+            return '<div class="score-row" data-dim="' + d.key + '" style="--sc:' + d.c + '">' +
+                '<span class="score-name">' + d.name + '</span>' +
+                '<div class="score-track">' +
+                    '<div class="score-bar" style="width:calc(' + d.max + ' / 8 * 100%)">' + segs.join('') + '</div>' +
+                '</div>' +
+                '<span class="score-val">' + fmtScore(v) + '/' + d.max + '</span>' +
+            '</div>';
+        }).join('');
+
+        scorePanel.innerHTML = toggle + '<div class="score-body">' + rows + '</div>';
     }
 
     function renderProgress() {
@@ -689,7 +988,10 @@
         if (!w) return;
         const before = pendingWords();
         const oldIdx = before.findIndex(x => x.id === id);
+        w.total = wordTotal(w);
+        w.scores = { spread: 0, value: 0, learn: 0 };
         w.rating = rank;
+        placeHistory.push(id);
 
         const after = pendingWords();
         if (after.length) {
@@ -705,8 +1007,24 @@
         const w = words.find(x => x.id === id);
         if (!w) return;
         w.rating = null;
+        w.total = 0;
+        w.scores = { spread: 0, value: 0, learn: 0 };
+        placeHistory = placeHistory.filter(x => x !== id);
         currentId = id;
         render();
+    }
+
+    function stepBack() {
+        while (placeHistory.length) {
+            const id = placeHistory[placeHistory.length - 1];
+            const w = words.find(x => x.id === id);
+            if (w && w.rating !== null) {
+                undoWord(id);
+                return;
+            }
+            placeHistory.pop();
+        }
+        step(-1);
     }
 
     function step(dir) {
@@ -800,7 +1118,30 @@
         }
     });
 
-    prevBtn.addEventListener('click', () => step(-1));
+    scorePanel.addEventListener('click', e => {
+        const toggle = e.target.closest('.score-toggle');
+        if (toggle) {
+            scoreExpanded = !scoreExpanded;
+            scorePanel.classList.toggle('expanded', scoreExpanded);
+            toggle.setAttribute('aria-expanded', String(scoreExpanded));
+            return;
+        }
+
+        const seg = e.target.closest('.score-seg');
+        if (!seg) return;
+        const row = seg.closest('.score-row');
+        if (!row) return;
+        const w = pendingWords().find(x => x.id === currentId);
+        if (!w) return;
+        const dim = DIMS.find(d => d.key === row.dataset.dim);
+        if (!dim) return;
+        const val = Number(seg.dataset.value);
+        w.scores[dim.key] = (Math.abs((w.scores[dim.key] || 0) - val) < 1e-9) ? 0 : val;
+        renderScorePanel();
+        renderPendingTotal(w);
+    });
+
+    prevBtn.addEventListener('click', stepBack);
     nextBtn.addEventListener('click', () => step(1));
     restartBtn.addEventListener('click', showSetup);
 
